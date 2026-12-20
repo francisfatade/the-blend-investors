@@ -8,29 +8,29 @@
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>FatAtelier Investor Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Work+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: app shell. Charcoal side rail (project identity + navigation + who is viewing), quiet content area.
    The one bold element: an architect's front elevation of The Blend that fills in, part by part, as each phase is funded. */
 :root{
-  --ground:#F3F2EE; --surface:#FFFFFF; --sunk:#EDEBE6; --ink:#262420; --muted:#69645C; --line:#E0DCD4;
-  --rail:#262420; --rail-ink:#F2EEE7; --rail-muted:#A9A294; --rail-line:#3A3732;
-  --oak:#B48B58; --bronze:#8A5829; --on-bronze:#FFFFFF; --plan:#BDB6AA;
+  --ground:#F2EFEA; --surface:#FCFBF9; --sunk:#EAE6DF; --ink:#1A1A18; --muted:#67635C; --line:#DCD7CE;
+  --rail:#151514; --rail-ink:#F1EEE8; --rail-muted:#9D988E; --rail-line:#2C2B28;
+  --oak:#B5A27E; --bronze:#7A6643; --on-bronze:#FFFFFF; --plan:#C2BCB1;
   --good:#3E7350; --good-bg:#E4EEE6; --warn:#9A6A12; --warn-bg:#F6ECD8; --bad:#A23F2E; --bad-bg:#F5E2DD;
   --shadow:0 1px 2px rgba(38,36,32,.06),0 8px 24px rgba(38,36,32,.06);
-  --f-display:"Gloock", Georgia, "Times New Roman", serif;
-  --f-body:"Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-display:"Newsreader", Georgia, "Times New Roman", serif;
+  --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --ground:#181715; --surface:#211F1C; --sunk:#1C1B18; --ink:#EEEAE3; --muted:#A49C90; --line:#35322D;
-  --rail:#121110; --rail-ink:#EEEAE3; --rail-muted:#8F887D; --rail-line:#2A2825;
-  --oak:#C9A272; --bronze:#D59A5D; --on-bronze:#181715; --plan:#5B564F;
+  --ground:#151514; --surface:#1D1D1B; --sunk:#181817; --ink:#EEEBE5; --muted:#A29D93; --line:#33322E;
+  --rail:#0F0F0E; --rail-ink:#EEEBE5; --rail-muted:#8E897F; --rail-line:#272624;
+  --oak:#A8956F; --bronze:#C8B58C; --on-bronze:#151514; --plan:#57534C;
   --good:#7EBB8F; --good-bg:#1F3026; --warn:#DAA953; --warn-bg:#352B19; --bad:#E3866F; --bad-bg:#3A2420;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --ground:#181715; --surface:#211F1C; --sunk:#1C1B18; --ink:#EEEAE3; --muted:#A49C90; --line:#35322D;
-  --rail:#121110; --rail-ink:#EEEAE3; --rail-muted:#8F887D; --rail-line:#2A2825;
-  --oak:#C9A272; --bronze:#D59A5D; --on-bronze:#181715; --plan:#5B564F;
+  --ground:#151514; --surface:#1D1D1B; --sunk:#181817; --ink:#EEEBE5; --muted:#A29D93; --line:#33322E;
+  --rail:#0F0F0E; --rail-ink:#EEEBE5; --rail-muted:#8E897F; --rail-line:#272624;
+  --oak:#A8956F; --bronze:#C8B58C; --on-bronze:#151514; --plan:#57534C;
   --good:#7EBB8F; --good-bg:#1F3026; --warn:#DAA953; --warn-bg:#352B19; --bad:#E3866F; --bad-bg:#3A2420;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
 
@@ -174,7 +174,7 @@ button.dot{cursor:pointer}
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:8px;font-size:14px;font-weight:500;min-height:40px;text-decoration:none;white-space:nowrap}
 .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.btn.bronze{background:var(--bronze);border-color:var(--bronze);color:var(--on-bronze)}
+.btn.bronze{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.ghost:hover{border-color:var(--muted)}
 .btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
@@ -1570,7 +1570,7 @@ window.addEventListener("hashchange",()=>{ const k=(location.hash||"").slice(1);
 
 /* ---------- SUPABASE ---------- */
 function initialsAvatar(name,email){ const t=((name||email||"?").split(/[\s@.]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join(""))||"?";
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="32" fill="#8A5829"/><text x="32" y="41" font-family="Arial" font-size="24" fill="#fff" text-anchor="middle">${t}</text></svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="32" fill="#3A3833"/><text x="32" y="41" font-family="Arial" font-size="24" fill="#fff" text-anchor="middle">${t}</text></svg>`;
   return "data:image/svg+xml,"+encodeURIComponent(svg); }
 function makeDb(sb){
   const cache={}, colSubs={}, docSubs={}, loading={};
@@ -1618,7 +1618,7 @@ const DL={ async save({filename,data}){ const u=URL.createObjectURL(data); const
 
 function gateWaves(){ const w=document.createElementNS(SVGNS,"svg"); w.setAttribute("viewBox","0 0 600 600"); w.setAttribute("preserveAspectRatio","xMidYMid slice"); w.setAttribute("aria-hidden","true");
   w.setAttribute("style","position:absolute;inset:0;width:100%;height:100%");
-  let d=""; for(let i=0;i<9;i++){ const y=70+i*52; d+=`<path d="M-20 ${y} C 120 ${y-40}, 220 ${y+40}, 320 ${y} S 520 ${y-40}, 640 ${y}" fill="none" stroke="#B48B58" stroke-width="1.6" opacity="${(0.85-i*0.08).toFixed(2)}"/>`; }
+  let d=""; for(let i=0;i<9;i++){ const y=70+i*52; d+=`<path d="M-20 ${y} C 120 ${y-40}, 220 ${y+40}, 320 ${y} S 520 ${y-40}, 640 ${y}" fill="none" stroke="#B5A27E" stroke-width="1.6" opacity="${(0.85-i*0.08).toFixed(2)}"/>`; }
   w.innerHTML=d; return w; }
 function gateHelp(){ return h("div",{class:"gatehelp"},"Need access or help signing in? Call FatAtelier at ",h("a",{href:"tel:+12815066899",text:"(281) 506-6899"})," or email ",h("a",{href:"mailto:francisfatade@fatatelier.com",text:"francisfatade@fatatelier.com"}),"."); }
 function showGate(mode,email){
