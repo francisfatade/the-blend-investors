@@ -265,7 +265,8 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 .lx-home-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 55%;animation:lx-settle 2.2s cubic-bezier(.2,.7,.2,1) both}
 @keyframes lx-settle{from{transform:scale(1.1);opacity:0}to{transform:scale(1.02);opacity:1}}
 .lx-tag{position:absolute;left:20px;bottom:18px;z-index:2;font-size:12px;font-weight:500;letter-spacing:.04em;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.5)}
-.lx-home-photo{order:2}
+/* Picture left, words right on desktop (Francis, Dec 20). Phone stacks picture on top. */
+@media (min-width:901px){.lx-reel-t,.lx-how-t{order:2}}
 
 /* Invest */
 .lx-invest-s{background:var(--paper)}

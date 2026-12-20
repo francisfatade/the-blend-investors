@@ -185,6 +185,13 @@ const text = (page) => page.locator("#main").innerText();
     check(`[${label}] App bar is fixed (no page scroll)`, await page.locator("#gate").evaluate((g) => g.scrollHeight <= g.clientHeight + 1) && await page.locator(P ? ".lx-tabbar" : ".lx-top").isVisible());
     if (P) check("[phone] Bottom tab bar with thumb-sized buttons", await page.locator(".lx-tabbar button").evaluateAll((bs) => bs.length === 5 && bs.every((b) => b.getBoundingClientRect().height >= 44)));
     await shot(page, `20-${label}-home`);
+    if (label === "desktop") {
+      const [px, fx] = await page.evaluate(() => [document.querySelector(".lx-home-photo").getBoundingClientRect().x, document.querySelector("#g-email").getBoundingClientRect().x]);
+      check(`[${label}] Picture on the left, sign-in on the right`, px < fx);
+    } else {
+      const [py, fy] = await page.evaluate(() => [document.querySelector(".lx-home-photo").getBoundingClientRect().y, document.querySelector("#g-email").getBoundingClientRect().y]);
+      check(`[${label}] Picture on top, sign-in below`, py < fy);
+    }
     await tab("invest"); await shot(page, `21-${label}-invest`);
     check(`[${label}] Invest screen swaps in place`, await scr("invest").isVisible() && !(await scr("home").isVisible()));
     let t = await scr("invest").innerText();
