@@ -263,6 +263,28 @@ async function investorSweep(page, label) {
     check(`[${label}] App bar is fixed (no page scroll)`, await page.locator("#gate").evaluate((g) => g.scrollHeight <= g.clientHeight + 1) && await page.locator(P ? ".lx-tabbar" : ".lx-top").isVisible());
     if (P) check("[phone] Bottom tab bar with thumb-sized buttons", await page.locator(".lx-tabbar button").evaluateAll((bs) => bs.length === 5 && bs.every((b) => b.getBoundingClientRect().height >= 44)));
     await shot(page, `20-${label}-home`);
+    // ---- intro film ----
+    check(`[${label}] Intro film autoplays muted over the picture`, await page.locator(".lx-home-photo .fm").count() === 1 && await page.locator(".fm-l.on").count() === 1 && await page.locator(".fm-sound").getAttribute("aria-pressed") === "false" && /Tap for sound/.test(await page.locator(".fm-sound").innerText()));
+    check(`[${label}] Film opens on the shop with a caption`, /Kitchens, vanities and closets/.test(await page.locator(".fm-cap").innerText()));
+    const film = await page.evaluate(() => ({ total: window.__film.total, caps: FILM.map((f) => f.cap + " " + f.vo).join(" ") }));
+    check(`[${label}] Film runs 30 to 45 seconds (${film.total.toFixed(1)}s)`, film.total >= 30 && film.total <= 45);
+    check(`[${label}] Film shows no money, rates or names`, !/\$|%|\d+\s*(percent|month)|Francis|Fatade|cash advance|shares|ownership|equity/i.test(film.caps));
+    check(`[${label}] Film covers shop, drawing to keys, two ways, invitation`, /shop/i.test(film.caps) && /first drawing/i.test(film.caps) && /keys/i.test(film.caps) && /two ways to invest/i.test(film.caps) && /invitation only/i.test(film.caps));
+    const fb = await page.locator(".lx-home-photo").boundingBox();
+    const ctl = await page.locator(".fm-ctrl .fm-btn").evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.top, r.bottom, r.left, r.right, r.height]; }));
+    check(`[${label}] Film controls fit inside the picture and are thumb-sized`, ctl.length === 3 && ctl.every(([t, b, l, r, hh]) => t >= fb.y - 1 && b <= fb.y + fb.height + 1 && l >= fb.x - 1 && r <= fb.x + fb.width + 1 && hh >= 44));
+    await page.waitForTimeout(6000);
+    check(`[${label}] Film moves on to the next scene`, /Newark shop/.test(await page.locator(".fm-cap").innerText()));
+    await shot(page, `20b-${label}-film`);
+    await page.locator(".fm-sound").click();
+    check(`[${label}] Tap for sound turns sound on`, await page.locator(".fm-sound").getAttribute("aria-pressed") === "true");
+    await page.locator(".fm-sound").click();
+    await page.locator(".fm-ctrl .fm-btn", { hasText: "Skip" }).click(); await page.waitForTimeout(900);
+    check(`[${label}] Skip ends the film and shows the photo`, await page.locator(".fm.ended").count() === 1 && parseFloat(await page.locator(".lx-home-photo > img").evaluate((e) => getComputedStyle(e).opacity)) > 0.9 && !(await page.locator(".fm-ctrl .fm-btn", { hasText: "Skip" }).isVisible()));
+    await shot(page, `20c-${label}-film-ended`);
+    await page.locator(".fm-ctrl .fm-btn", { hasText: "Replay" }).click(); await page.waitForTimeout(400);
+    check(`[${label}] Replay starts the film again`, await page.locator(".fm.ended").count() === 0 && /Kitchens/.test(await page.locator(".fm-cap").innerText()));
+    await page.locator(".fm-ctrl .fm-btn", { hasText: "Skip" }).click(); await page.waitForTimeout(300);
     if (label === "desktop") {
       const [px, fx] = await page.evaluate(() => [document.querySelector(".lx-home-photo").getBoundingClientRect().x, document.querySelector("#g-email").getBoundingClientRect().x]);
       check(`[${label}] Picture on the left, sign-in on the right`, px < fx);

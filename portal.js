@@ -897,6 +897,78 @@ const LX_ICON={
   signin:'<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/>'};
 const lxIcon=k=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 24 24"); s.setAttribute("aria-hidden","true"); s.innerHTML=LX_ICON[k]; return s; };
 let lxTab="home";
+/* ================= Intro film (public home): built in code, no video file =================
+   Real photos with slow motion, captions, the device's own voice for the voiceover, and a soft
+   chord pad generated in the browser (nothing licensed). No figures, rates or names: public page. */
+const FILM=[
+  {img:"cld:xtrim/01_hero",pos:"55% 50%",cap:"Kitchens, vanities and closets",vo:"This is Xtrim Cabinets. Kitchens, vanities and closets, made by our own hands."},
+  {img:"cld:closet-render-view4-final",pos:"50% 50%",cap:"Made in our own Newark shop",vo:"Every piece is built in our own ten-thousand-square-foot shop, on Hanford Street in Newark."},
+  {img:"elevations",pos:"14% 22%",zoom:2.1,paper:true,cap:"From the first drawing",vo:"FatAtelier takes a project from the first drawing,"},
+  {img:"front",pos:"50% 45%",cap:"…to the keys",vo:"to the keys. One team designs it, makes it, and builds it."},
+  {split:["cld:xtrim/02_island","aerial"],labels:["Xtrim Cabinets","FatAtelier projects"],cap:"Two ways to invest",vo:"There are two ways to invest with us: working capital for the jobs in our shop, or our projects, like The Blend."},
+  {img:"cld:xtrim/06_evening",pos:"50% 50%",cap:"Build with us. Get paid as we deliver.",vo:"Build with us. Get paid as we deliver."},
+  {end:true,cap:"If you’ve been invited, sign in.",vo:"Investing with us is by invitation only. If you’ve been invited, sign in."}];
+const filmDur=s=>Math.max(4.6,s.vo.split(/\s+/).length/2.55+1.1);
+function lxFilm(panel,W){
+  const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const phone=W<700, iw=phone?900:1400;
+  const durs=FILM.map(filmDur), total=durs.reduce((a,b)=>a+b,0), starts=durs.map((_,k)=>durs.slice(0,k).reduce((a,b)=>a+b,0));
+  const stage=h("div",{class:"fm-stage"});
+  const layers=FILM.map((s,k)=>{ let el;
+    if(s.end) el=h("div",{class:"fm-l fm-end"},h("span",{class:"fm-markw"}),h("b",{text:"FatAtelier"}),h("span",{text:"Xtrim Cabinets"}),h("i",{text:"By invitation only"}));
+    else if(s.split) el=h("div",{class:"fm-l fm-split"},...s.split.map((n,j)=>h("div",{class:"fm-half"},h("img",{"data-src":IMG(n,Math.round(iw/2)),alt:"",decoding:"async"}),h("span",{text:s.labels[j]}))));
+    else el=h("div",{class:"fm-l"+(s.paper?" paper":"")},h("img",{"data-src":IMG(s.img,iw),alt:"",decoding:"async",style:`object-position:${s.pos};--z:${s.zoom||1.06}`}));
+    if(s.end) el.querySelector(".fm-markw").innerHTML='<svg class="fm-mark" viewBox="0 0 46 22" aria-hidden="true"><path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/></svg>';
+    stage.append(el); return el; });
+  const cap=h("p",{class:"fm-cap","aria-live":"polite"});
+  const bar=h("div",{class:"fm-bar"},...FILM.map(()=>h("i",null,h("b"))));
+  const soundBtn=h("button",{type:"button",class:"fm-btn fm-sound","aria-pressed":"false"},h("span",{class:"fm-ico",text:"🔈"}),h("span",{class:"fm-t",text:"Tap for sound"}));
+  const replayBtn=h("button",{type:"button",class:"fm-btn",text:"Replay"}), skipBtn=h("button",{type:"button",class:"fm-btn",text:"Skip"});
+  const ui=h("div",{class:"fm-ui"},bar,h("div",{class:"fm-bot"},cap,h("div",{class:"fm-ctrl"},soundBtn,replayBtn,skipBtn)));
+  const film=h("div",{class:"fm",role:"region","aria-label":"Intro film, about 40 seconds"},stage,ui);
+  panel.append(film); panel.classList.add("filming");
+  const load=k=>{ const l=layers[k]; if(!l) return; l.querySelectorAll("img[data-src]").forEach(i=>{ i.src=i.dataset.src; i.removeAttribute("data-src"); }); };
+  load(0); load(1);
+  let t0=performance.now(), cur=-1, raf=0, done=false, sound=false, paused=false, pauseAt=0;
+  /* sound: voice + pad */
+  let ac=null, pad=null;
+  const voice=()=>{ const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; const en=vs.filter(v=>/^en(-|_)/i.test(v.lang));
+    return en.find(v=>/natural|neural|aria|jenny|guy|samantha|daniel|google us english/i.test(v.name))||en.find(v=>/en-US/i.test(v.lang))||en[0]||null; };
+  const say=k=>{ if(!sound||!window.speechSynthesis) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(FILM[k].vo); const v=voice(); if(v) u.voice=v; u.rate=0.98; u.pitch=1; u.volume=1; speechSynthesis.speak(u); };
+  function padStart(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); }catch(_){ return; }
+    const out=ac.createGain(); out.gain.value=0; out.gain.linearRampToValueAtTime(0.055,ac.currentTime+2.5);
+    const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1100; lp.connect(out); out.connect(ac.destination);
+    const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,392]];
+    const oscs=[]; let ci=0;
+    const play=()=>{ const t=ac.currentTime; chords[ci%4].forEach((f,j)=>{ ["sine","triangle"].forEach((type,q)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=f*(q?0.5:1); o.detune.value=(j-1.5)*4;
+          g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(q?0.10:0.16,t+1.6); g.gain.linearRampToValueAtTime(0,t+6.4); o.connect(g); g.connect(lp); o.start(t); o.stop(t+6.6); oscs.push(o); }); }); ci++; };
+    play(); const iv=setInterval(play,5600);
+    pad={stop(){ clearInterval(iv); try{ out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(out.gain.value,ac.currentTime); out.gain.linearRampToValueAtTime(0,ac.currentTime+0.8); }catch(_){} }}; }
+  function padStop(){ if(pad){ pad.stop(); pad=null; } }
+  function setSound(on){ sound=on; soundBtn.setAttribute("aria-pressed",String(on)); soundBtn.querySelector(".fm-t").textContent=on?"Sound on":"Tap for sound"; soundBtn.querySelector(".fm-ico").textContent=on?"🔊":"🔈";
+    if(on){ if(done) restart(); padStart(); if(cur>=0) say(cur); } else { padStop(); if(window.speechSynthesis) speechSynthesis.cancel(); } }
+  function show(k){ cur=k; layers.forEach((l,j)=>l.classList.toggle("on",j===k)); load(k+1); cap.textContent=FILM[k].cap;
+    bar.querySelectorAll("i").forEach((x,j)=>x.classList.toggle("done",j<k)); say(k); }
+  function frameF(now){ if(paused||done) return; const t=(now-t0)/1000;
+    if(t>=total){ finish(); return; }
+    let k=0; while(k<FILM.length-1&&t>=starts[k+1]) k++; if(k!==cur) show(k);
+    const p=Math.min(1,(t-starts[k])/durs[k]); const b=bar.querySelectorAll("i b")[k]; if(b) b.style.transform=`scaleX(${p})`;
+    if(!reduce) layers[k].style.setProperty("--p",p.toFixed(4));
+    raf=requestAnimationFrame(frameF); }
+  function finish(){ done=true; cancelAnimationFrame(raf); film.classList.add("ended"); padStop(); if(window.speechSynthesis) setTimeout(()=>{ if(done) speechSynthesis.cancel(); },4000);
+    bar.querySelectorAll("i").forEach(x=>x.classList.add("done")); cap.textContent=""; replayBtn.textContent="Replay the film"; }
+  function restart(){ done=false; film.classList.remove("ended"); replayBtn.textContent="Replay"; cur=-1; t0=performance.now(); bar.querySelectorAll("i b").forEach(b=>b.style.transform="scaleX(0)"); bar.querySelectorAll("i").forEach(x=>x.classList.remove("done")); cancelAnimationFrame(raf); raf=requestAnimationFrame(frameF); if(sound) padStart(); }
+  soundBtn.onclick=()=>setSound(!sound);
+  replayBtn.onclick=()=>{ restart(); };
+  skipBtn.onclick=()=>{ finish(); if(window.speechSynthesis) speechSynthesis.cancel(); };
+  const vis=()=>{ const hidden=document.visibilityState!=="visible"||!panel.isConnected||!panel.offsetParent;
+    if(hidden&&!paused&&!done){ paused=true; pauseAt=performance.now(); cancelAnimationFrame(raf); if(window.speechSynthesis) speechSynthesis.cancel(); padStop(); }
+    else if(!hidden&&paused){ paused=false; t0+=performance.now()-pauseAt; if(sound) padStart(); raf=requestAnimationFrame(frameF); } };
+  document.addEventListener("visibilitychange",vis); const iv=setInterval(()=>{ if(!panel.isConnected){ clearInterval(iv); padStop(); if(window.speechSynthesis) speechSynthesis.cancel(); return; } vis(); },500);
+  if(window.speechSynthesis) speechSynthesis.getVoices();
+  raf=requestAnimationFrame(frameF);
+  return {total,restart,finish,setSound};
+}
 window.portalGate=function(g,art,box){
   g.classList.add("landing"); document.body.classList.add("lx-on");
   const W=lxW(), src=n=>IMG(n,W), half=n=>IMG(n,Math.min(1600,Math.ceil(W/2/200)*200+200));
@@ -908,8 +980,10 @@ window.portalGate=function(g,art,box){
   const note=()=>h("p",{class:"lx-legal",text:"Private offerings under SEC Rule 506(b), made only to people we know personally. Nothing here is an offer to sell or a solicitation of an offer to buy securities. Terms are shared only inside the portal."});
 
   /* Home: the promise and sign in, on one screen */
+  const homePhoto=h("div",{class:"lx-home-photo"},h("img",{src:half("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"}),h("span",{class:"lx-tag",text:"The Blend · Newark"}));
+  window.__film=lxFilm(homePhoto,W);
   const home=h("section",{class:"lx-screen lx-home-s","data-tab":"home"},
-    h("div",{class:"lx-home-photo"},h("img",{src:half("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"}),h("span",{class:"lx-tag",text:"The Blend · Newark"})),
+    homePhoto,
     h("div",{class:"lx-home-main"},
       h("div",{class:"lx-hero-top"},h("span",{class:"lx-kick",text:"Private investors · By invitation"}),
         h("h1",null,...["Invest with the team that","designs it, makes it","and builds it."].map((l,i)=>h("span",{class:"lx-line",style:`--i:${i}`},h("span",{text:l})))),
