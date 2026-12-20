@@ -500,3 +500,44 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 .cs-split{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin-top:4px}
 .cs-tot{background:var(--sunk)}
 .cs-tot .cs-amt b{color:var(--bronze)}
+
+/* Opportunities: two brands side by side */
+.opp-hero{display:flex;flex-direction:column;gap:8px;padding:6px 0 2px}
+.opp-hero h2{font-size:clamp(28px,3vw,44px);line-height:1.05;color:var(--bronze)}
+.brands{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.brand{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);min-width:0}
+.brand-ph{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--rail)}
+.brand-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.brand.fatatelier .brand-ph img{object-position:center 40%}
+.brand-b{display:flex;flex-direction:column;gap:18px;padding:22px}
+.brand-head{display:flex;flex-direction:column;gap:4px}
+.brand-k{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--good)}
+.brand-n{font-size:28px;line-height:1.1}
+.brand-offer{display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
+.brand-offer h4{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.soon{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--sunk);border:1px dashed var(--line)}
+.soon-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.soon-list li{display:flex;flex-direction:column;gap:1px}
+@media (max-width:900px){.brands{grid-template-columns:minmax(0,1fr)}.brand-b{padding:18px}}
+
+/* Owner: access switches */
+.acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.acc-g{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);padding:10px}
+.acc-sub{padding-left:18px;border-left:2px solid var(--line);margin-left:8px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:8px 6px;background:transparent;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.sw-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sw i{flex:none;position:relative;width:44px;height:24px;background:var(--line);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on i{background:var(--bronze)}
+.sw.on i::after{transform:translateX(20px)}
+.sw:focus-visible{outline:2px solid #1FAA6B;outline-offset:2px}
+@media (max-width:700px){.acc{grid-template-columns:minmax(0,1fr)}}
+
+/* Owner: Quick Capital limit */
+.qc-bar{display:flex;height:10px;background:var(--sunk);overflow:hidden;gap:2px}
+.qc-bar i{display:block;height:100%}
+.qc-bar .a{background:var(--bronze)}.qc-bar .c{background:#1FAA6B}.qc-bar .p{background:repeating-linear-gradient(45deg,#9FD9BC 0 4px,#C9EBD9 4px 8px)}
+.qc-next ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column}
+.qc-next li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.qc-set{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.amt-in.sm span{font-size:20px}.amt-in.sm input{font-size:22px;max-width:160px}
