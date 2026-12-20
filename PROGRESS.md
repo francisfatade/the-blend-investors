@@ -95,3 +95,19 @@ Not done yet
 - Why the photos looked weak: most are portrait. The Xtrim set is 1152×2048, and The Blend front and aerial renders are only about 1,000px wide, so stretched full-width on a desktop they went soft. Each photo now sits in a half-width panel beside the text (hero, reel, two ways, how it works), so it stays sharp. Full-width images use only large originals (closet-render-view4-final is 5504px).
 - The gantry photo (shop-cnc), the shop-worker photo (it cropped to just legs) and the weaker Blend renders (rear, study, kitchen) are no longer used on the front page.
 - Blend renders in use: img/front.jpg and img/aerial.jpg (from Supabase project-media img/front.jpg and img/aerial.jpg). These are the ones to have made photoreal and at higher resolution (landscape 3000px+ would allow full-bleed use).
+
+## Dec 20 (night) — Signed-out page works like an app
+- Francis: "it shouldn't just work like a website… more like an app, because people are going to view on the phone"; the green was "too green".
+- The signed-out page is now an app shell (`portalGate` in portal.js, `.lx-*` in portal.css):
+  - Phone: a slim top bar plus a fixed bottom tab bar (Home, Invest, Why us, How, Sign in), with 48px+ touch targets and safe-area insets.
+  - Desktop: a slim fixed top bar with the same tabs and a Sign in button.
+  - Screens swap in place with a short slide and fade. There are no page scrolls or reloads; each screen scrolls on its own.
+- Screens:
+  - Home: the headline and the sign-in form on the first screen, with The Blend front render.
+  - Invest: the two ways, no terms.
+  - Why us: the scroll-scrubbed reel (Xtrim → Newark shop → FatAtelier), then the facts.
+  - How it works: the four steps advance as you scroll, then a "Ready when you are" band.
+  - Every Sign in button takes you to the form and focuses the email field.
+- Palette: the deep forest green #123B2C is now the main colour for fills, bars, headings and main buttons, across the whole app. The bright #1FAA6B is only a small accent (active tab, progress, key numbers). Teal stays as a touch.
+- Add to home screen: manifest.webmanifest, icon-192/512.png, apple-touch-icon.png and theme-color. build.sh copies them.
+- Gotcha: index.html styles the `main` element (max-width 1240px), so the app uses a div for its screen container.

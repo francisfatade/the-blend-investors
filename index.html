@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#123B2C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Investors">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>FatAtelier Investor Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,8 +21,8 @@
    The one bold element: an architect's front elevation of The Blend that fills in, part by part, as each phase is funded. */
 :root{
   --ground:#F6F5F0; --surface:#FFFFFF; --sunk:#EEEDE6; --ink:#1B1A17; --muted:#5E5A52; --line:#E1DFD6;
-  --rail:#0F3D2E; --rail-ink:#F3F7F4; --rail-muted:#A3BFB2; --rail-line:#1D5240;
-  --oak:#1FAA6B; --bronze:#0F3D2E; --on-bronze:#FFFFFF; --plan:#C9C6BC; --teal:#14B8A6; --wood:#4A3426;
+  --rail:#123B2C; --rail-ink:#F3F7F4; --rail-muted:#A3BFB2; --rail-line:#1E4D3B;
+  --oak:#1FAA6B; --bronze:#123B2C; --on-bronze:#FFFFFF; --plan:#C9C6BC; --teal:#14B8A6; --wood:#4A3426;
   --good:#12875A; --good-bg:#E4EEE6; --warn:#9A6A12; --warn-bg:#F6ECD8; --bad:#A23F2E; --bad-bg:#F5E2DD;
   --shadow:0 1px 2px rgba(38,36,32,.06),0 8px 24px rgba(38,36,32,.06);
   --f-display:"Newsreader", Georgia, "Times New Roman", serif;
@@ -1570,7 +1577,7 @@ window.addEventListener("hashchange",()=>{ const k=(location.hash||"").slice(1);
 
 /* ---------- SUPABASE ---------- */
 function initialsAvatar(name,email){ const t=((name||email||"?").split(/[\s@.]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join(""))||"?";
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="32" fill="#0F3D2E"/><text x="32" y="41" font-family="Arial" font-size="24" fill="#fff" text-anchor="middle">${t}</text></svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="32" fill="#123B2C"/><text x="32" y="41" font-family="Arial" font-size="24" fill="#fff" text-anchor="middle">${t}</text></svg>`;
   return "data:image/svg+xml,"+encodeURIComponent(svg); }
 function makeDb(sb){
   const cache={}, colSubs={}, docSubs={}, loading={};
