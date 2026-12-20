@@ -128,3 +128,13 @@ Not done yet
 3. Make the GitHub repo private (Settings > General > Danger zone > Change visibility).
 4. An attorney to check the 506(b) wording on the front page and the Opportunities notices.
 5. His word to merge PR #3 and go live.
+
+## Dec 20 (late): Investment calculator on both ways to invest
+- Each investment's page has a "Try an amount" card: a slider plus a typed amount, kept in sync.
+- Quick Capital (sales share): minimum 0.75% of the amount a month, plus 0.05% of that month's sales per $10,000, up to 1.5% a month. Average sales $82,000/month (2025 sales $984,381 / 12; figure passed on, still to be confirmed against the books); slow $50,000, strong $150,000. $10,000 gives $75 minimum, $116 at average, $100 slow, $150 strong (top rate). Back after 6 months: $10,450 / $10,696 / $10,900. About 9% / 13.9% / 18% a year.
+- The Blend: amount in, interest, total back at sale or refinance ($50,000 to $56,000), no monthly payment, the month-18 case, and a line that the sales share doesn't apply.
+- Under both: "Estimates only. Sales go up and down month to month, and the signed agreement alone sets your terms."
+- Owner: Offerings > Edit has a Calculator section (slider range and step, sales-share on/off, minimum %, sales share %, top rate %, average/slow/strong sales). Saved in `inv_offerings.details.calc`; built-in defaults apply until saved.
+- The slider never goes below the offering's minimum ($10K Quick Capital, $25K The Blend), so nobody picks an amount the system would refuse.
+- Already-funded investments (e.g. the fixed 12% Quick Capital) keep their signed terms. The calculator only covers new amounts.
+- Tests: 13 new terms cases, and screen checks for the slider, typed amount, The Blend, phone and the owner editor.

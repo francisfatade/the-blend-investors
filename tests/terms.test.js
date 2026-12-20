@@ -26,6 +26,21 @@ eq("Position: monthly pay", p.monthlyPay, 100);
 eq("Position: owed = earned - paid", p.owed, p.earned - 100);
 eq("Position: six months of Quick Capital pays $600", p.projected, 600);
 
+const q = T.qcCalc(10000);
+eq("Calculator: $10,000 minimum $75 a month", q.min, 75);
+eq("Calculator: $10,000 at average sales ($82,000) $116 a month", q.avg, 116);
+eq("Calculator: slow month ($50,000) $100", q.slow, 100);
+eq("Calculator: strong month ($150,000) capped at $150", q.strong, 150);
+eq("Calculator: strong month is flagged as capped", +q.capped, 1);
+eq("Calculator: 6 months back at minimum $10,450", q.totMin, 10450);
+eq("Calculator: 6 months back at average $10,696", q.totAvg, 10696);
+eq("Calculator: 6 months back at most $10,900", q.totMax, 10900);
+eq("Calculator: 9% a year minimum", q.yrMin, 0.09);
+eq("Calculator: 13.92% a year at average", q.yrAvg, 0.1392);
+eq("Calculator: 18% a year at most", q.yrMax, 0.18);
+eq("Calculator: $50,000 at average sales $580 a month", T.qcCalc(50000).avg, 580);
+eq("Calculator: owner can change the sales figure", T.qcCalc(10000, { sales_avg: 100000 }).avg, 125);
+
 const b = T.position({ amount: 50000 }, { kind: "property", rate: 0.12, term_months: 12 }, "2026-12-20");
 eq("Not yet funded: nothing earned", b.earned, 0);
 eq("Not yet funded: projected uses the commitment", b.projectedTotal, 56000);

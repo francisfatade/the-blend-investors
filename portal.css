@@ -456,3 +456,21 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 #shell .dot,#shell .dot6,#shell .who-row img,#shell .inv img,#shell .badge::before,#shell .steps li.progress .dot::after,#shell .why li::before,#shell .viab li::before,#shell .nav .ct,#shell .bottom .ct,.lb .nav2{border-radius:50%!important}
 .art.qc img{object-position:center 40%}
 @media (max-width:900px){.figs.figs4{grid-template-columns:repeat(2,minmax(0,1fr))}.figs.figs4 .fig:nth-child(odd){border-left:0!important}.figs.figs4 .fig:last-child{border-left:1px solid var(--line)!important}}
+
+/* Investment calculator */
+.calc{display:flex;flex-direction:column;gap:10px}
+.calc-range{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;margin:2px 0 0;touch-action:pan-y}
+.calc-range::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--bronze) var(--p,0%),var(--line) var(--p,0%))}
+.calc-range::-moz-range-track{height:4px;background:var(--line)}
+.calc-range::-moz-range-progress{height:4px;background:var(--bronze)}
+.calc-range::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;background:#fff;border:2px solid var(--bronze);border-radius:0}
+.calc-range::-moz-range-thumb{width:20px;height:20px;background:#fff;border:2px solid var(--bronze);border-radius:0}
+.calc-range:focus-visible{outline:2px solid #1FAA6B;outline-offset:2px}
+.calc-ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:-6px}
+.calcout{display:flex;flex-direction:column;gap:12px}
+.calc-big{display:flex;flex-direction:column;gap:2px;padding:14px 0 4px;border-top:1px solid var(--line)}
+.calc-big b{font-size:40px;line-height:1.05;font-weight:600;letter-spacing:-.02em;color:var(--bronze);font-variant-numeric:tabular-nums}
+.calc .ret{gap:8px;padding:14px 16px}
+.calc .ret .row b{font-size:17px;font-weight:600;letter-spacing:0;font-family:var(--f-body)}
+.calc .ret .row span{font-size:14px}
+.calc-note{border-top:1px solid var(--line);padding-top:10px}
