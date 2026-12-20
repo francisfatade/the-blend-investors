@@ -2,6 +2,17 @@
 
 Read this first when switching between laptop and office computer. Newest entry on top.
 
+## 2026-12-20, afternoon (Claude Code, cloud session)
+
+- Live on Cloudflare Pages (https://the-blend-investors.pages.dev), built from main c064628. Francis signs in as owner,
+  so he lands on owner screens; the investor screens are behind the "Investor view" switch.
+- Added (PR #2): owner Home banner "See exactly what an investor sees" with "Walk the invest steps" (a sample
+  walk-through of all six steps, nothing saved) and "Play How it works"; an "Investor view" button on Home; a
+  "Back to owner view" bar while previewing. Animations: page entrance, step tracker, raise/phase bars, animated
+  "How it works" (seven drawn scenes that play on their own). Fixed a stray "null" on the Funding step.
+- Found: Joseph's row in `members` is gone (his sign-in account still exists), so he can't open the portal. Not restored
+  yet: waiting for Francis to say so.
+
 ## 2026-12-20, later (Claude Code, cloud session)
 
 Status: portal built and tested on branch `claude/nifty-bell-w4772x` (draft PR #1). Not live yet: nothing merged to `main`.

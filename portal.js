@@ -301,6 +301,7 @@ function interestSheet(o,existing){
   const upd=()=>{ const v=num(a.value); hint.textContent=v? (o.kind==="quick_capital"?`${usd(v)} would pay ${usd(TERMS.monthly(v,o.rate))} every month.`:`${usd(v)} would become ${usd(TERMS.atTerm(v,o.rate,o.term_months))} at a ${o.term_months}-month sale.`):""; };
   a.addEventListener("input",upd); upd();
   const send=h("button",{class:"btn bronze",onclick:async()=>{ const v=Math.round(num(a.value)); if(v<o.minimum){ err.textContent=`The minimum is ${usd(o.minimum)}.`; return; }
+    if(S.preview&&S.isOwner){ closeSheet(); startDemo(o,v,pref?pref.value:null,qs.value||null); return; }
     send.disabled=true; const ok=await rpc("inv_express_interest",{p_offering:o.id,p_amount:v,p_pref:pref?pref.value:null,p_questions:qs.value||null},"Sent. Francis will call you to talk it through.");
     send.disabled=false; if(ok){ closeSheet(); const i=P.investments.find(x=>x.offering_id===o.id&&x.email===me()&&OPEN_STAGES.includes(x.stage)); if(i){ P.inv=i.id; go("inv"); } } }},existing?"Update":"Send to Francis");
   openSheet(existing?"Change your amount":"I’m interested in "+o.name,h("div",{class:"form"},
@@ -313,6 +314,7 @@ function interestSheet(o,existing){
 /* ================= INVESTOR: INVESTMENT (flow + position) ================= */
 const STEPS=["Interest","Call","Your details","Questions","Documents","Funding"];
 function stepIndex(i){
+  if(i.id==="demo") return P.demoStep;
   if(i.stage==="active"||i.stage==="paid_out") return 6;
   if(i.stage==="funding") return 5;
   const detailsDone=!!(i.details&&i.details.legal_name), suitDone=!!(i.suitability&&i.suitability.saved_at);
@@ -320,12 +322,35 @@ function stepIndex(i){
   if(i.stage==="call_done") return !detailsDone?2:!suitDone?3:4;
   return 1;
 }
+
+/* ---- sample walk-through for the owner's investor view: nothing is saved ---- */
+const DEMO_STAGE=["interested","interested","call_done","call_done","docs_out","funding","active"];
+function startDemo(o,amount,pref,questions){
+  P.demo={id:"demo",offering_id:o.id,email:"",amount,terms_pref:pref,questions,paid_to_date:0,funded:0,funded_at:null,stage:"interested",details:null,suitability:null,wire_info:null};
+  P.demoStep=1; P.inv="demo"; go("inv"); toast("Sample walk-through. Nothing is saved.");
+}
+function setDemoStep(k){
+  const d=P.demo; P.demoStep=Math.max(1,Math.min(6,k)); d.stage=DEMO_STAGE[P.demoStep];
+  d.wire_info=P.demoStep===5?"Sample only. Francis confirms the real wire details with each investor by phone.":null;
+  if(P.demoStep===6){ const f=new Date(); f.setMonth(f.getMonth()-2); d.funded=d.amount; d.funded_at=f.toISOString().slice(0,10); }
+  else { d.funded=0; d.funded_at=null; }
+  render();
+}
+function demoBar(){
+  const k=P.demoStep, names=["","A call with Francis","Your details","Investor questions","Documents","Funding","Active"];
+  return h("div",{class:"demobar"},h("div",null,h("b",{text:"Sample walk-through"}),h("span",{text:` Step ${k} of 6: ${names[k]}. This is what an investor sees; nothing here is saved.`})),
+    h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn ghost sm",disabled:k<=1?"":null,onclick:()=>setDemoStep(k-1)},"← Previous step"),
+      h("button",{class:"btn bronze sm",disabled:k>=6?"":null,onclick:()=>setDemoStep(k+1)},k>=6?"Last step":"Next step →")));
+}
+function enterInvestorView(t){ S.preview=true; go(t||"portfolio"); toast("Showing what your investors see."); }
+function leaveInvestorView(){ S.preview=false; go("home"); }
+
 function vInv(){
-  const i=P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
+  const i=P.inv==="demo"&&isInvestorView()?P.demo:P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
   const o=offById(i.offering_id), cur=stepIndex(i), pos=TERMS.position(i,o,today());
   const tracker=h("ol",{class:"steps6"},...STEPS.map((s,k)=>h("li",{class:k<cur?"done":k===cur?"now":""},h("span",{class:"dot6",text:k<cur?"✓":String(k+1)}),h("span",{text:s}))));
   const panel=h("div",{class:"card"});
-  const head=(t,p)=>[h("h3",{text:t}),p?h("p",{class:"muted",style:"margin:0",text:p}):null];
+  const head=(t,p)=>[h("h3",{text:t})].concat(p?[h("p",{class:"muted",style:"margin:0",text:p})]:[]);
   if(cur<=1){ panel.append(...head(cur===0?"Interest":"A call with Francis",`You told Francis you’re interested in ${usd(i.amount)}${i.terms_pref?" ("+i.terms_pref+")":""}. He’ll call you to talk it through and answer your questions.`),
       i.questions?h("div",{class:"note-line",text:"Your questions: "+i.questions}):null,
       h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn bronze",href:"tel:"+CONTACT.tel},"Call Francis now"),
@@ -355,6 +380,7 @@ function vInv(){
     h("p",{class:"fine",text:pos.qc?`Assumes ${usd(pos.monthlyPay)} a month for one ${pos.months}-month term. Your money comes back at the end of a term when either side stops.`:`Assumes repayment at month ${pos.months}${pos.maturity?" ("+fdate(pos.maturity)+")":""}. A later sale adds interest until the loan is repaid.`}));
   return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go(isInvestorView()?"portfolio":"pipeline")},"← Back")),
     h("div",{class:"card-head"},h("div",null,h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name})),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
+    i.id==="demo"?demoBar():null,
     cur<6?tracker:null,
     h("div",{class:"cols hero"},h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},panel,
         h("div",{class:"card"},h("h3",{text:o.kind==="property"?"The build":"The term"}),o.kind==="property"?phaseRail(o):termRail(i,o),
@@ -380,6 +406,7 @@ function detailsSheet(i){
     const file=f.file.files&&f.file.files[0];
     if(file){ if(file.size>25*1048576){ err.textContent="That file is over 25 MB."; save.disabled=false; save.textContent="Save"; return; }
       path=me()+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"-"+file.name.replace(/[^A-Za-z0-9._-]+/g,"-").slice(-60);
+      if(S.preview&&S.isOwner){ toast("Sample only. Nothing is saved in the investor view."); save.disabled=false; save.textContent="Save"; return; }
       const {error}=await S.sb.storage.from("investor-files").upload(path,file,{contentType:file.type||"application/octet-stream"});
       if(error){ err.textContent="The file didn’t upload. Try again."; save.disabled=false; save.textContent="Save"; return; } }
     const ok=await rpc("inv_save_details",{p_id:i.id,p_details:{legal_name:f.legal_name.value.trim(),entity:f.entity.value,company:f.company.value.trim()||null,address:f.address.value.trim(),phone:f.phone.value.trim()||null,country:f.country.value,tax_form:form()},p_tax_form:path},"Details saved");
@@ -471,7 +498,10 @@ function vHome(){
       h("tbody",null,...P.offerings.map(o=>{ const inv=P.investments.filter(i=>i.offering_id===o.id);
         const s=st=>inv.filter(i=>st.includes(i.stage)).reduce((a,i)=>a+(+i.funded||+i.amount),0);
         return h("tr",null,h("td",{text:o.name}),h("td",null,statusChip(o)),h("td",{class:"n",text:o.raise?usd(o.raise):"Ongoing"}),h("td",{class:"n",text:usd(s(["interested","call_done"]))}),h("td",{class:"n",text:usd(s(["docs_out","funding","active"]))}),h("td",{class:"n",text:String(new Set(inv.filter(i=>OPEN_STAGES.includes(i.stage)).map(i=>i.email)).size)})); })))));
-  return [figs,h("div",{class:"cols hero"},needs,h("div",{class:"card"},h("h3",{text:"Pipeline at a glance"}),h("div",{class:"mini-board"},...BOARD.map(([k,l])=>h("button",{onclick:()=>go("pipeline")},h("b",{text:String(boardCards(k).length)}),h("span",{text:l})))))),offers];
+  const walk=h("div",{class:"walk"},h("div",{class:"walk-t"},h("span",{class:"label",text:"Your investors’ side"}),h("h3",{text:"See exactly what an investor sees"}),
+      h("p",{class:"muted",style:"margin:0",text:"Opportunities, the calculator, and every step from “I’m interested” to funded. Walk it as a sample; nothing is saved."})),
+    h("div",{class:"walk-b"},h("button",{class:"btn bronze",onclick:()=>enterInvestorView("opps")},"Walk the invest steps"),h("button",{class:"btn ghost",onclick:howItWorks},"Play “How it works”")));
+  return [walk,figs,h("div",{class:"cols hero"},needs,h("div",{class:"card"},h("h3",{text:"Pipeline at a glance"}),h("div",{class:"mini-board"},...BOARD.map(([k,l])=>h("button",{onclick:()=>go("pipeline")},h("b",{text:String(boardCards(k).length)}),h("span",{text:l})))))),offers];
 }
 function reminderRow(r){ const late=r.due<today();
   return h("button",{class:"todo-row",onclick:r.go},h("span",{class:"badge "+(late?"warn":""),text:r.kind}),h("span",{class:"todo-t",text:r.title}),h("span",{class:"small muted",text:r.due<=today()?(late?"Since "+fdate(r.due):"Today"):fdate(r.due)})); }
@@ -654,17 +684,57 @@ function offeringSheet(o){
 }
 
 /* ================= HOW IT WORKS (still frames) ================= */
+const HIW_ART=[
+ /* 1 invite: envelope, seal, letter rising */
+ `<g class="rise" style="--d:.9s"><rect x="138" y="22" width="84" height="56" rx="4" fill="var(--surface)"/><path d="M150 38h60M150 50h44M150 62h52" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/></g>
+  <rect class="ln" pathLength="1" x="112" y="60" width="136" height="76" rx="6" style="--d:0s"/><path class="ln" pathLength="1" d="M112 62l68 44 68-44" style="--d:.4s"/>
+  <circle class="pop" cx="180" cy="106" r="11" fill="var(--bronze)" stroke="none" style="--d:1.3s"/>`,
+ /* 2 project: document + rising bars */
+ `<rect class="ln" pathLength="1" x="70" y="22" width="96" height="114" rx="6"/><path class="ln" pathLength="1" d="M86 46h64M86 62h48M86 78h56M86 94h40" style="--d:.4s"/>
+  <path class="ln" pathLength="1" d="M200 136h110" style="--d:.2s"/>
+  <rect class="grow" x="210" y="96" width="20" height="40" fill="var(--oak)" stroke="none" style="--d:.7s"/><rect class="grow" x="242" y="74" width="20" height="62" fill="var(--oak)" stroke="none" style="--d:.9s"/><rect class="grow" x="274" y="46" width="20" height="90" fill="var(--bronze)" stroke="none" style="--d:1.1s"/>`,
+ /* 3 one team: draw -> make -> build */
+ `<path class="ln" pathLength="1" d="M92 78h176" stroke-dasharray="1" style="--d:.9s"/>
+  <circle class="pop" cx="70" cy="78" r="34" fill="var(--rail)" style="--d:0s"/><path class="ln" pathLength="1" d="M56 94l26-30 6 6-26 30-8 2z" style="--d:.2s"/>
+  <circle class="pop" cx="180" cy="78" r="34" fill="var(--rail)" style="--d:.35s"/><path class="ln" pathLength="1" d="M160 60h40v38h-40zM160 79h40M180 60v38" style="--d:.55s"/>
+  <circle class="pop" cx="290" cy="78" r="34" fill="var(--rail)" style="--d:.7s"/><path class="ln" pathLength="1" d="M270 98V76l20-16 20 16v22zM284 98V84h12v14" style="--d:.9s"/>
+  <text class="rise" x="70" y="136" style="--d:1.2s">Design</text><text class="rise" x="180" y="136" style="--d:1.3s">Make</text><text class="rise" x="290" y="136" style="--d:1.4s">Build</text>`,
+ /* 4 two ways: fork to coins and house */
+ `<path class="ln" pathLength="1" d="M40 78h70c40 0 40-40 80-40h40" style="--d:0s"/><path class="ln" pathLength="1" d="M110 78c40 0 40 40 80 40h40" style="--d:.2s"/>
+  <circle class="pop" cx="246" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:.9s"/><circle class="pop" cx="270" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.1s"/><circle class="pop" cx="294" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.3s"/><circle class="pop" cx="318" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.5s"/>
+  <path class="ln" pathLength="1" d="M246 134v-24l20-16 20 16v24z" style="--d:1s"/>
+  <text class="rise" x="300" y="66" style="--d:1.6s">Monthly</text><text class="rise" x="318" y="126" style="--d:1.6s">12 months</text>`,
+ /* 5 talk, sign, fund */
+ `<rect class="ln" pathLength="1" x="46" y="34" width="50" height="90" rx="10"/><path class="ln" pathLength="1" d="M64 112h14" style="--d:.3s"/>
+  <path class="ln" pathLength="1" d="M128 104c10-30 20-30 24-8s14 18 22-6 14-14 20 6" stroke="var(--bronze)" style="--d:.6s"/><path class="ln" pathLength="1" d="M126 120h76" style="--d:.5s"/>
+  <path class="ln" pathLength="1" d="M214 80h26m-8-8 8 8-8 8" style="--d:1.1s"/>
+  <path class="ln" pathLength="1" d="M256 60l36-20 36 20zM262 66v44M280 66v44M304 66v44M322 66v44M252 116h80" style="--d:1.3s"/>`,
+ /* 6 watch every phase and dollar */
+ `${[0,1,2,3,4,5].map(i=>`<rect x="${40+i*48}" y="56" width="42" height="8" rx="4" fill="var(--rail-line,#3a352f)" stroke="none"/><rect class="fill" x="${40+i*48}" y="56" width="42" height="8" rx="4" fill="${i<4?"var(--oak)":"var(--bronze)"}" stroke="none" style="--d:${.15+i*.22}s"/>`).join("")}
+  ${["Permits","Foundation","Frame","Rough-in","Finish","Sale"].map((t,i)=>`<text class="rise" x="${61+i*48}" y="84" style="--d:${.2+i*.22}s;font-size:10px">${t}</text>`).join("")}
+  ${[0,1,2,3].map(i=>`<ellipse class="pop" cx="180" cy="${132-i*9}" rx="22" ry="6" fill="var(--bronze)" stroke="var(--rail)" style="--d:${1.4+i*.18}s"/>`).join("")}`,
+ /* 7 introduce someone */
+ `<circle class="ln" pathLength="1" cx="100" cy="58" r="18"/><path class="ln" pathLength="1" d="M68 124c0-24 14-36 32-36s32 12 32 36" style="--d:.2s"/>
+  <path class="ln" pathLength="1" d="M146 78h68" stroke-dasharray="4 6" style="--d:.6s"/>
+  <circle class="pop" cx="180" cy="78" r="13" fill="var(--bronze)" stroke="none" style="--d:.9s"/><path class="pop" d="M174 78h12M180 72v12" stroke="var(--rail)" style="--d:1s"/>
+  <circle class="ln" pathLength="1" cx="260" cy="58" r="18" style="--d:1.1s"/><path class="ln" pathLength="1" d="M228 124c0-24 14-36 32-36s32 12 32 36" style="--d:1.3s"/>`];
 function howItWorks(){
   const scenes=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Every opportunity shows what it is, how you get paid and the risks, in dollars."],
     ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
     ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the right account."],["Watch every phase and every dollar","Your portfolio shows what’s earned and paid, the build phase, draws and receipts."],
     ["Want to bring someone?","Introduce them, and Francis sends the invite himself."]];
-  let k=0; const box=h("div",{class:"hiw"});
-  const show=()=>box.replaceChildren(h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{text:scenes[k][0]}),h("p",{class:"muted",style:"margin:0",text:scenes[k][1]}),
-    h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("i",{class:j===k?"on":""}))));
+  const SLIDE=5600; let k=0, timer=0, paused=false; const box=h("div",{class:"hiw"});
+  const done=()=>{ clearTimeout(timer); closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} };
+  const art=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 360 150"); s.setAttribute("aria-hidden","true"); s.setAttribute("class","hiw-art"); s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${HIW_ART[k]}</g>`; return s; };
+  const tick=()=>{ clearTimeout(timer); if(!paused&&k<scenes.length-1) timer=setTimeout(()=>{ if(!box.isConnected) return; k++; show(); },SLIDE); };
+  const show=()=>{ box.replaceChildren(art(),h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{class:"hiw-in",text:scenes[k][0]}),h("p",{class:"muted hiw-in",style:"margin:0;--d:.15s",text:scenes[k][1]}),
+      h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("button",{class:j<k?"past":j===k?"on":"","aria-label":`Scene ${j+1}`,style:`--t:${SLIDE}ms`,onclick:()=>{k=j;show();}},h("i")))));
+    box.classList.toggle("paused",paused); nextB.textContent=k===scenes.length-1?"Enter your portal":"Next"; tick(); };
+  box.addEventListener("mouseenter",()=>{paused=true;box.classList.add("paused");clearTimeout(timer);});
+  box.addEventListener("mouseleave",()=>{paused=false;box.classList.remove("paused");show();});
+  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(k<scenes.length-1){k++;show();} else done(); }},"Next");
   show();
-  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(k<scenes.length-1){k++;show(); if(k===scenes.length-1) nextB.textContent="Enter your portal";} else { closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} } }},"Next");
-  openSheet("How it works",box,[h("button",{class:"btn ghost",onclick:()=>{closeSheet();try{localStorage.setItem("fa-hiw","1");}catch(_){}}},"Skip"),nextB]);
+  openSheet("How it works",box,[h("button",{class:"btn ghost",onclick:done},"Skip"),nextB]);
 }
 
 /* ================= wiring into index.html ================= */
@@ -697,6 +767,7 @@ window.portalTitle=function(k){
   return null;
 };
 window.portalActions=function(k,actions){
+  if(S.isOwner&&!S.preview&&k==="home") actions.append(h("button",{class:"btn ghost",onclick:()=>enterInvestorView("portfolio")},"Investor view"));
   if(isInvestorView()&&k==="portfolio") actions.append(h("button",{class:"btn ghost",onclick:howItWorks},"How it works"));
   if(!isInvestorView()&&k==="messages") actions.append(h("button",{class:"btn bronze",onclick:newThreadSheet},icon("plus"),"New message"));
 };
@@ -711,8 +782,12 @@ window.portalBoot=async function(sb,email,meRow){
   if(!S.isOwner){ let seen=null; try{ seen=localStorage.getItem("fa-hiw"); }catch(_){} if(!seen) setTimeout(howItWorks,600); }
 };
 /* the preview switch must fall back to a page both sides have */
-const _render=render;
+const _render=render; let lastTab=null, enterT=0;
 render=function(){ const inv=["portfolio","opps","opp","inv"], own=["home","pipeline","investors","person","followups","offerings"];
   if(isInvestorView()&&own.includes(tab)) tab="portfolio"; if(!isInvestorView()&&inv.includes(tab)&&tab!=="opp") tab="home";
-  _render(); const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
+  _render();
+  const main=document.getElementById("main");
+  if(S.isOwner&&S.preview&&main) main.prepend(h("div",{class:"previewbar"},h("span",null,h("b",{text:"Investor view. "}),"This is what your investors see. Nothing you do here is saved."),h("button",{class:"btn sm",onclick:leaveInvestorView},"Back to owner view")));
+  if(main&&tab!==lastTab){ lastTab=tab; main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); clearTimeout(enterT); enterT=setTimeout(()=>main.classList.remove("enter"),1400); }
+  const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
 boot();
