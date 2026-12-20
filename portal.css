@@ -445,3 +445,14 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 .hx-ui-rows b{font-weight:600;color:#12875A}
 @keyframes hx-fill{to{transform:none}}
 @media (prefers-reduced-motion:reduce){.hx-ui-rail i:nth-child(-n+3)::after{transform:none}.hx-ui-rows div{opacity:1}}
+
+/* ===== Signed-in app: same shell as the front page (Dec 20) =====
+   Inter headings, square edges, deep forest green, real photos. */
+:root{--f-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+#shell h1,#shell h2,#shell h3,#shell h4,.sheet h2,.sheet h3{font-weight:600;letter-spacing:-.02em}
+#shell .fig .v,#shell .raise-figs b,#shell .amt-in span,#shell .amt-in input,#shell .ret .row b,#shell .req .amt,#shell .facts b,#shell .mini-board b,#shell .mfeed b,#shell .whytile b,#shell .headline{font-weight:600;letter-spacing:-.02em}
+#shell .mark h1,#mhead h1{font-weight:600;letter-spacing:-.02em}
+#shell *,#shell *::before,#shell *::after,.sheet,.sheet *,.toast,.lb *{border-radius:0!important}
+#shell .dot,#shell .dot6,#shell .who-row img,#shell .inv img,#shell .badge::before,#shell .steps li.progress .dot::after,#shell .why li::before,#shell .viab li::before,#shell .nav .ct,#shell .bottom .ct,.lb .nav2{border-radius:50%!important}
+.art.qc img{object-position:center 40%}
+@media (max-width:900px){.figs.figs4{grid-template-columns:repeat(2,minmax(0,1fr))}.figs.figs4 .fig:nth-child(odd){border-left:0!important}.figs.figs4 .fig:last-child{border-left:1px solid var(--line)!important}}

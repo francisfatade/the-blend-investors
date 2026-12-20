@@ -113,3 +113,18 @@ Not done yet
 - Palette: the deep forest green #123B2C is now the main colour for fills, bars, headings and main buttons, across the whole app. The bright #1FAA6B is only a small accent (active tab, progress, key numbers). Teal stays as a touch.
 - Add to home screen: manifest.webmanifest, icon-192/512.png, apple-touch-icon.png and theme-color. build.sh copies them.
 - Gotcha: index.html styles the `main` element (max-width 1240px), so the app uses a div for its screen container.
+
+## Dec 20 (late night): Signed-in app finished to match the front page
+- Tested end to end, desktop and phone (390px): sign-in, Portfolio, Opportunities (rates only after sign-in), Quick Capital and The Blend detail and calculator, "I'm interested", the 6-step tracker (details, questions, documents, funding, active), messages, introductions, owner pipeline/investors/follow-ups/offerings, and the owner's "Preview as investor" walk-through. Every case passes in `tests/ui.test.js`.
+- Business voice: every "Francis" in the signed-in app now says "us" or "FatAtelier". The one live database line (Quick Capital "about") was reworded in Supabase to "Xtrim Cabinets is our cabinet brand".
+- Same look as the front page: Inter headings (no serif), square edges, real photos on investment cards (Xtrim hero from Cloudinary, The Blend front render) instead of drawings, and the four Portfolio figures 2x2 on phone.
+- Contrast: the green "Active" text is darkened to #0D7049 (5.3:1 on its chip). Phone tab buttons are at least 44px.
+- New checks in the tests: no Francis on any investor screen, no broken images, no console errors, square edges, Inter headings, phone figures 2x2, thumb-sized tabs.
+- Load: the app is ready in about 0.3–0.5 s locally against the mock.
+
+### Still needs Francis
+1. The real logo file (SVG or PNG). Until then it's the wave mark plus "FatAtelier | Xtrim Cabinets".
+2. Namecheap DNS: CNAME `investors` -> `the-blend-investors.pages.dev`, then add the custom domain in Cloudflare Pages.
+3. Make the GitHub repo private (Settings > General > Danger zone > Change visibility).
+4. An attorney to check the 506(b) wording on the front page and the Opportunities notices.
+5. His word to merge PR #3 and go live.

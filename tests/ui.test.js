@@ -31,6 +31,16 @@ async function open(browser, as, opts = {}) {
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + ".png"), fullPage: true });
 const nav = async (page, hash) => { await page.evaluate((h) => go(h), hash); await page.waitForTimeout(150); };
 const text = (page) => page.locator("#main").innerText();
+const brokenImgs = (page) => page.evaluate(() => [...document.querySelectorAll("#shell img, .sheet img")].filter((i) => i.complete && i.getAttribute("src") && !i.src.startsWith("data:") && i.naturalWidth === 0).map((i) => i.src));
+async function investorSweep(page, label) {
+  let all = "";
+  for (const k of ["portfolio", "opps", "messages", "overview", "docs", "updates"]) { await nav(page, k); await page.waitForTimeout(250); all += await page.locator("#shell").innerText(); }
+  await page.waitForTimeout(1500);
+  check(`[${label}] Investor screens speak as the business (no Francis)`, !/Francis|Fatade/.test(all));
+  const bad = await brokenImgs(page); check(`[${label}] No broken images` + (bad.length ? " " + bad.join(", ") : ""), bad.length === 0);
+  check(`[${label}] Square edges on cards and buttons`, await page.locator("#shell .card, #shell .btn, #shell .figs, #shell .invcard, #shell .opp").evaluateAll((els) => els.every((e) => parseFloat(getComputedStyle(e).borderRadius) <= 2)));
+  check(`[${label}] Inter headings, no serif`, await page.evaluate(() => !/Newsreader/.test(getComputedStyle(document.querySelector("#topbar h2")).fontFamily)));
+}
 
 (async () => {
   const browser = await chromium.launch();
@@ -77,9 +87,10 @@ const text = (page) => page.locator("#main").innerText();
   await nav(page, "portfolio");
   await page.getByRole("button", { name: "Introduce someone" }).click();
   await page.fill("#in-name", "Kemi Bello"); await page.fill("#in-email", "kemi@example.com");
-  await page.getByRole("button", { name: "Send to Francis" }).click(); await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(300);
   check("Introduction saved", await page.evaluate(() => __mockdb.inv_introductions.some((n) => n.name === "Kemi Bello")));
   await nav(page, "overview"); check("The Blend room still renders", /The building, by phase/.test(await text(page)));
+  await investorSweep(page, "desktop");
   await ctx.close();
 
   // ---------- Phone width ----------
@@ -88,6 +99,11 @@ const text = (page) => page.locator("#main").innerText();
   await nav(page, "opps"); await shot(page, "07-phone-opportunities");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check("No sideways scroll on phone", !overflow);
+  await nav(page, "portfolio"); await page.waitForTimeout(200);
+  check("[phone] Portfolio figures sit 2 by 2", await page.evaluate(() => getComputedStyle(document.querySelector(".figs.figs4")).gridTemplateColumns.split(" ").length === 2));
+  check("[phone] Bottom tab buttons are thumb-sized", await page.locator("#bottom a, #bottom button").evaluateAll((bs) => bs.length >= 4 && bs.every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)));
+  await nav(page, "messages"); await shot(page, "07b-phone-messages");
+  await investorSweep(page, "phone");
   await ctx.close();
 
   // ---------- Dami: new interest in Quick Capital ----------
@@ -95,11 +111,11 @@ const text = (page) => page.locator("#main").innerText();
   await nav(page, "opps");
   await page.getByRole("button", { name: "See details" }).first().click(); await page.waitForTimeout(200);
   await page.getByRole("button", { name: "I’m interested" }).click();
-  await page.fill("#is-amt", "5000"); await page.getByRole("button", { name: "Send to Francis" }).click(); await page.waitForTimeout(200);
+  await page.fill("#is-amt", "5000"); await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(200);
   check("Below-minimum interest refused", /minimum is \$10,000/.test(await page.locator(".sheet").innerText()));
-  await page.fill("#is-amt", "15000"); await page.getByRole("button", { name: "Send to Francis" }).click(); await page.waitForTimeout(400);
+  await page.fill("#is-amt", "15000"); await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(400);
   t = await text(page);
-  check("Interest creates an investment and opens its tracker", /A call with Francis/.test(t) && /\$15,000/.test(t));
+  check("Interest creates an investment and opens its tracker", /A call with us/.test(t) && /\$15,000/.test(t));
   await ctx.close();
 
   // ---------- Owner ----------
@@ -149,7 +165,7 @@ const text = (page) => page.locator("#main").innerText();
   check("Walk-through opens Opportunities in investor view", /Choose how to invest|Two ways/i.test(await text(page)) && await page.locator(".previewbar").count() === 1);
   await page.evaluate(() => { P.opp = "the-blend"; go("opp"); }); await page.waitForTimeout(200);
   await page.locator(".stickybar .btn.bronze, button:has-text('I’m interested')").first().click(); await page.waitForTimeout(200);
-  await page.getByRole("button", { name: "Send to Francis" }).click(); await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(300);
   t = await text(page);
   check("Sample walk-through starts at step 1 without saving", /Sample walk-through/.test(t) && /Step 1 of 6/.test(t));
   for (let k = 0; k < 4; k++) { await page.getByRole("button", { name: "Next step →" }).click(); await page.waitForTimeout(120); }
