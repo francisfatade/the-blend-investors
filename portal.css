@@ -591,3 +591,13 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
   .fm-end i{display:none}
 }
 @media (prefers-reduced-motion:reduce){.fm-l img{transform:scale(var(--z,1.06))!important}.fm-l{transition:opacity .3s}}
+
+/* Xtrim Cabinets logo */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.xlogo{display:block;max-width:100%;object-fit:contain}
+.brand-logo{margin:2px 0 4px;line-height:0}
+.lx-logo i .xlogo{opacity:.9}
+.fm-end .fm-x{line-height:0;margin-top:4px}
+@media (max-width:900px){.fm-end .fm-x .xlogo{height:26px!important}}
+.lx-home-photo .fm-end img.xlogo{position:static;inset:auto;width:auto!important;object-fit:contain;animation:none}
+@media (max-width:900px){.fm-end .fm-markw{display:none}.fm-end{padding-top:28px}}

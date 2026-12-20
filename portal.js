@@ -225,7 +225,7 @@ function vOpps(){
   const by=b=>list.filter(o=>(o.brand||(o.kind==="quick_capital"?"xtrim":"fatatelier"))===b);
   const xt=by("xtrim"), fa=by("fatatelier");
   const live=fa.filter(o=>o.status!=="coming_soon"), soon=fa.filter(o=>o.status==="coming_soon");
-  const brandHead=(k,sub)=>h("div",{class:"brand-head"},h("span",{class:"brand-k",text:BRANDS[k].kicker}),h("h3",{class:"brand-n",text:BRANDS[k].name}),sub?h("p",{class:"muted",style:"margin:0",text:sub}):null);
+  const brandHead=(k,sub)=>h("div",{class:"brand-head"},h("span",{class:"brand-k",text:BRANDS[k].kicker}),(k==="xtrim"?h("h3",{class:"brand-n brand-logo"},xLogoImg(50),h("span",{class:"vh",text:BRANDS[k].name})):h("h3",{class:"brand-n",text:BRANDS[k].name})),sub?h("p",{class:"muted",style:"margin:0",text:sub}):null);
   const xPanel=xt.length?h("section",{class:"brand xtrim"},
       h("div",{class:"brand-ph"},h("img",{src:IMG(BRANDS.xtrim.img,1000),alt:"Xtrim Cabinets kitchen, made in our Newark shop",loading:"lazy",decoding:"async"})),
       h("div",{class:"brand-b"},brandHead("xtrim","Kitchens, vanities and closets, made in our own Newark shop."),
@@ -826,6 +826,9 @@ function offeringSheet(o){
 /* ================= HOW IT WORKS (still frames) ================= */
 /* ---- How it works: a photographic story (FatAtelier's own renders and shop photos). No return figures. ---- */
 const CLD=(id,w)=>`https://res.cloudinary.com/veez5nrw/image/upload/f_auto,q_auto,w_${w||1600}/${id}`;
+/* Xtrim Cabinets logo, the company’s own file (dark ink on transparent); white for dark grounds */
+const XLOGO=(hgt,white,stacked)=>`https://res.cloudinary.com/veez5nrw/image/upload/f_auto,q_auto,h_${hgt*2}${white?",e_colorize:100,co_white":""}/brand/xtrim-logo-dark-${stacked?"stacked":"horizontal"}.png`;
+const xLogoImg=(hgt,white,cls)=>h("img",{class:"xlogo "+(cls||""),src:XLOGO(hgt,white),alt:"Xtrim Cabinets",height:hgt,style:`height:${hgt}px;width:auto`,decoding:"async"});
 const IMG=(n,w)=>n.startsWith("cld:")?CLD(n.slice(4),w):"img/"+n+".jpg";
 const HIW_SCENES=[
   {img:"cld:xtrim/01_hero",kicker:"Xtrim Cabinets",t:"Two companies, one Newark team",p:"Xtrim Cabinets makes kitchens, vanities and closets in our own shop."},
@@ -874,7 +877,7 @@ function howItWorks(){
    No rates, minimums or amounts (Rule 506(b): no public offer). Works as an app: fixed bars, screens swap in place. ---- */
 function faMark(cls){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 46 22"); s.setAttribute("aria-hidden","true"); if(cls) s.setAttribute("class",cls);
   s.innerHTML='<path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/>'; return s; }
-const faLogo=()=>h("span",{class:"lx-logo"},faMark(),h("b",{text:"FatAtelier"}),h("i",{text:"Xtrim Cabinets"}));
+const faLogo=()=>h("span",{class:"lx-logo"},faMark(),h("b",{text:"FatAtelier"}),h("i",null,xLogoImg(22)));
 const lxW=()=>Math.min(2400,Math.ceil((window.innerWidth||1400)*(window.devicePixelRatio||1)/400)*400);
 const LX_REEL=[
   {ch:0,img:"cld:xtrim/01_hero"},{ch:0,img:"cld:xtrim/02_island"},{ch:0,img:"cld:xtrim/06_evening"},{ch:0,img:"cld:xtrim/04_drawer"},
@@ -915,7 +918,7 @@ function lxFilm(panel,W){
   const durs=FILM.map(filmDur), total=durs.reduce((a,b)=>a+b,0), starts=durs.map((_,k)=>durs.slice(0,k).reduce((a,b)=>a+b,0));
   const stage=h("div",{class:"fm-stage"});
   const layers=FILM.map((s,k)=>{ let el;
-    if(s.end) el=h("div",{class:"fm-l fm-end"},h("span",{class:"fm-markw"}),h("b",{text:"FatAtelier"}),h("span",{text:"Xtrim Cabinets"}),h("i",{text:"By invitation only"}));
+    if(s.end) el=h("div",{class:"fm-l fm-end"},h("span",{class:"fm-markw"}),h("b",{text:"FatAtelier"}),h("div",{class:"fm-x"},xLogoImg(40,true)),h("i",{text:"By invitation only"}));
     else if(s.split) el=h("div",{class:"fm-l fm-split"},...s.split.map((n,j)=>h("div",{class:"fm-half"},h("img",{"data-src":IMG(n,Math.round(iw/2)),alt:"",decoding:"async"}),h("span",{text:s.labels[j]}))));
     else el=h("div",{class:"fm-l"+(s.paper?" paper":"")},h("img",{"data-src":IMG(s.img,iw),alt:"",decoding:"async",style:`object-position:${s.pos};--z:${s.zoom||1.06}`}));
     if(s.end) el.querySelector(".fm-markw").innerHTML='<svg class="fm-mark" viewBox="0 0 46 22" aria-hidden="true"><path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/></svg>';

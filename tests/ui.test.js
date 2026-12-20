@@ -57,6 +57,8 @@ async function investorSweep(page, label) {
   await shot(page, "01-investor-portfolio");
   await nav(page, "opps"); t = await text(page);
   check("Brands side by side: Xtrim Cabinets and FatAtelier", await page.locator(".brands .brand.xtrim").count() === 1 && await page.locator(".brands .brand.fatatelier").count() === 1);
+  await page.waitForTimeout(1200);
+  check("Xtrim Cabinets shows its real logo", await page.locator(".brand.xtrim .brand-logo img.xlogo").evaluate((i) => i.complete && i.naturalWidth > 0 && /brand\/xtrim-logo-dark-horizontal/.test(i.src)));
   check("Hero: Build with us. Get paid as we deliver.", /Build with us\. Get paid as we deliver\./.test(t));
   check("Quick Capital reads as working capital for jobs in production", /Short-term working capital for jobs in production\. Your money pays for materials and production up front, and we pay you back as our customers pay us, starting 60 days after you invest\./.test(t));
   check("The Blend is Open now under FatAtelier", /Open now/.test(await page.locator(".brand.fatatelier").innerText()) && /The Blend/.test(await page.locator(".brand.fatatelier").innerText()));
@@ -265,6 +267,8 @@ async function investorSweep(page, label) {
     await shot(page, `20-${label}-home`);
     // ---- intro film ----
     check(`[${label}] Intro film autoplays muted over the picture`, await page.locator(".lx-home-photo .fm").count() === 1 && await page.locator(".fm-l.on").count() === 1 && await page.locator(".fm-sound").getAttribute("aria-pressed") === "false" && /Tap for sound/.test(await page.locator(".fm-sound").innerText()));
+    if (!P) check(`[desktop] Top bar shows the Xtrim Cabinets logo`, await page.locator(".lx-top .lx-logo img.xlogo").evaluate((i) => i.complete && i.naturalWidth > 0));
+    check(`[${label}] Film closing card carries the Xtrim Cabinets logo`, await page.locator(".fm-end img.xlogo").count() === 1);
     check(`[${label}] Film opens on the shop with a caption`, /Kitchens, vanities and closets/.test(await page.locator(".fm-cap").innerText()));
     const film = await page.evaluate(() => ({ total: window.__film.total, caps: FILM.map((f) => f.cap + " " + f.vo).join(" ") }));
     check(`[${label}] Film runs 30 to 45 seconds (${film.total.toFixed(1)}s)`, film.total >= 30 && film.total <= 45);
