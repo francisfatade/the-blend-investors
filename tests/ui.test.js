@@ -205,6 +205,7 @@ const text = (page) => page.locator("#main").innerText();
     check(`[${label}] How it works advances with the scroll`, /You get paid/.test(await page.locator("#gate .lx-steps li.on").innerText()));
     await shot(page, `27-${label}-how-4`);
     t = await page.locator("#gate").innerText() + await page.locator("#gate").innerHTML();
+    check(`[${label}] Never says "friends and family"`, !/friends\s*(and|&)\s*family|family\s*(and|&)\s*friends/i.test(t));
     check(`[${label}] Speaks as the business, no phone number`, !/Francis|Fatade/.test(await page.locator("#gate").innerText()) && !/\(\d{3}\)\s?\d{3}-\d{4}|tel:/.test(t));
     check(`[${label}] Square edges`, await page.locator("#gate .lx-btn, #gate .lx-way, #gate .lx-why-i, #gate .lx-tb").evaluateAll((els) => els.every((e) => parseFloat(getComputedStyle(e).borderRadius) <= 2)));
     check(`[${label}] Cloudinary photographs, no gantry or weak renders`, await page.locator("#gate img[src*='res.cloudinary.com/veez5nrw']").count() >= 8 && await page.locator("#gate img[src*='shop-cnc'], #gate img[src*='img/study'], #gate img[src*='img/rear'], #gate img[src*='render-101']").count() === 0);

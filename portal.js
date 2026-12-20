@@ -771,7 +771,7 @@ window.portalGate=function(g,art,box){
   const home=h("section",{class:"lx-screen lx-home-s","data-tab":"home"},
     h("div",{class:"lx-home-photo"},h("img",{src:half("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"}),h("span",{class:"lx-tag",text:"The Blend · Newark"})),
     h("div",{class:"lx-home-main"},
-      h("div",{class:"lx-hero-top"},h("span",{class:"lx-kick",text:"Private invitation · Friends and family"}),
+      h("div",{class:"lx-hero-top"},h("span",{class:"lx-kick",text:"Private investors · By invitation"}),
         h("h1",null,...["Invest with the team that","designs it, makes it","and builds it."].map((l,i)=>h("span",{class:"lx-line",style:`--i:${i}`},h("span",{text:l})))),
         h("p",{text:"Two companies, one Newark team, and two simple ways for your money to work with us."})),
       h("div",{class:"lx-signin",id:"lx-signin"},box),
