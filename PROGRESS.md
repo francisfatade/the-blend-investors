@@ -138,3 +138,8 @@ Not done yet
 - The slider never goes below the offering's minimum ($10K Quick Capital, $25K The Blend), so nobody picks an amount the system would refuse.
 - Already-funded investments (e.g. the fixed 12% Quick Capital) keep their signed terms. The calculator only covers new amounts.
 - Tests: 13 new terms cases, and screen checks for the slider, typed amount, The Blend, phone and the owner editor.
+
+## Dec 20 (late): Password field fixed for dark mode
+- Cause: on a device in dark mode (Windows, phones) the sign-in boxes turned near-black (#181C19) while the typed text and caret stayed near-black (#1B1A17), so nothing showed. That was the "black frame" Francis saw.
+- Fix: the sign-in screen is pinned to light colours. Fields are white with dark text, a green caret, a visible frame and a green focus ring. Autofill can't repaint them. A show/hide eye toggle sits inside the password field (48px, with a label for screen readers).
+- Tested in Chromium (which Chrome and Edge are built on) in dark and light mode, desktop and phone. Safari's engine isn't installed here, but the fix uses standard CSS plus the -webkit- rules Safari reads. New dark-mode checks are in the tests.

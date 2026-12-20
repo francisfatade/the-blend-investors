@@ -474,3 +474,19 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 .calc .ret .row b{font-size:17px;font-weight:600;letter-spacing:0;font-family:var(--f-body)}
 .calc .ret .row span{font-size:14px}
 .calc-note{border-top:1px solid var(--line);padding-top:10px}
+
+/* Sign-in fields: always light, whatever the device's dark mode (Windows dark mode made typing invisible). */
+.lx{--surface:#FFFFFF;--ground:#F6F5F0;--sunk:#EEEDE6;--muted:#5E5A52;color-scheme:light}
+.gate input,.lx input{background:#FFFFFF;color:#1B1A17;caret-color:#123B2C;-webkit-text-fill-color:#1B1A17;border:1px solid #8A867C;opacity:1}
+.gate input::placeholder,.lx input::placeholder{color:#8A867C;-webkit-text-fill-color:#8A867C;opacity:1}
+.gate input:focus,.lx input:focus{outline:2px solid #1FAA6B;outline-offset:1px;border-color:#123B2C}
+.gate input:-webkit-autofill,.gate input:-webkit-autofill:hover,.gate input:-webkit-autofill:focus,.lx input:-webkit-autofill,.lx input:-webkit-autofill:hover,.lx input:-webkit-autofill:focus{
+  -webkit-text-fill-color:#1B1A17;caret-color:#123B2C;-webkit-box-shadow:0 0 0 1000px #FFFFFF inset;box-shadow:0 0 0 1000px #FFFFFF inset;transition:background-color 9999s ease-out 0s}
+.gate input[type=password]{letter-spacing:.12em;font-family:Verdana,system-ui,sans-serif}
+.gate input[type=password]::placeholder{letter-spacing:0;font-family:var(--f-body)}
+.pw-wrap{position:relative;display:block;width:100%}
+.pw-wrap input{width:100%;padding-right:52px}
+.pw-eye{position:absolute;top:0;right:0;bottom:0;width:48px;display:grid;place-items:center;background:transparent;border:0;color:#123B2C;cursor:pointer;padding:0;border-radius:0}
+.pw-eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pw-eye:hover{color:#1FAA6B}
+.pw-eye:focus-visible{outline:2px solid #1FAA6B;outline-offset:-3px}

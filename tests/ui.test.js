@@ -263,6 +263,19 @@ async function investorSweep(page, label) {
     check(`[${label}] No sideways scroll`, await page.evaluate(() => [...document.querySelectorAll(".lx-screen.on")].every((s) => s.scrollWidth <= s.clientWidth + 1)));
     await ctx.close();
   }
+  // ---------- Sign-in fields stay readable in the device's dark mode (Windows/phone) ----------
+  for (const [label, opts] of [["desktop dark", { colorScheme: "dark" }], ["phone dark", { colorScheme: "dark", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    ({ ctx, page } = await open(browser, "out", opts));
+    await page.fill("#g-email", "you@example.com"); await page.click("#g-pass"); await page.keyboard.type("123456");
+    const s = await page.evaluate(() => { const c = (x) => x.match(/\d+/g).slice(0, 3).map(Number); const L = (r) => { const v = r.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const e = getComputedStyle(document.getElementById("g-pass")); const a = L(c(e.backgroundColor)), b = L(c(e.webkitTextFillColor || e.color)), k = L(c(e.caretColor)), d = L(c(e.borderTopColor));
+      const r = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); return { text: r(a, b), caret: r(a, k), border: r(a, d) }; });
+    check(`[${label}] Password dots, caret and frame are visible (contrast ${s.text.toFixed(1)}/${s.caret.toFixed(1)}/${s.border.toFixed(1)})`, s.text >= 7 && s.caret >= 4.5 && s.border >= 3);
+    await page.locator(".pw-eye").click();
+    check(`[${label}] Eye button shows the password`, (await page.getAttribute("#g-pass", "type")) === "text" && (await page.getAttribute(".pw-eye", "aria-label")) === "Hide password");
+    check(`[${label}] Eye button is thumb-sized`, await page.locator(".pw-eye").evaluate((b) => b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44));
+    await ctx.close();
+  }
   check("Web app manifest is linked", /rel="manifest"/.test(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) && JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8")).display === "standalone");
 
   await browser.close();

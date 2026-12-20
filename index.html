@@ -1644,7 +1644,9 @@ function showGate(mode,email){
       const pw=h("input",{id:"g-pass",type:"password",autocomplete:"current-password",placeholder:"Your password"});
       const err=h("div",{class:"err"});
       const btn=h("button",{class:"btn bronze",type:"submit"},"Sign in");
-      const show=h("button",{type:"button",class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>{ pw.type=pw.type==="password"?"text":"password"; show.textContent=pw.type==="password"?"Show password":"Hide password"; }},"Show password");
+      const EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2.1 0 3.9.8 5.4 1.8M22 12s-3.6 7-10 7c-2.1 0-3.9-.8-5.4-1.8"/><path d="M3 3l18 18"/></svg>';
+      const show=h("button",{type:"button",class:"pw-eye","aria-label":"Show password","aria-pressed":"false",onclick:()=>{ const hid=pw.type==="password"; pw.type=hid?"text":"password"; show.innerHTML=hid?EYE_OFF:EYE; show.setAttribute("aria-label",hid?"Hide password":"Show password"); show.setAttribute("aria-pressed",String(hid)); pw.focus(); }});
+      show.innerHTML=EYE;
       const form=h("form",{style:"display:flex;flex-direction:column;gap:12px",onsubmit:async e=>{ e.preventDefault();
         const v=em.value.trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){ err.textContent="Enter the email FatAtelier invited."; return; }
         if(!pw.value){ err.textContent="Enter your password."; return; }
@@ -1653,7 +1655,7 @@ function showGate(mode,email){
         if(error){ btn.disabled=false; btn.textContent="Sign in"; err.textContent=/invalid/i.test(error.message)?"That email and password don’t match. Check them, or call FatAtelier to reset your password.":/rate|many/i.test(error.message)?"Too many tries. Wait a minute and try again.":"Sign-in didn’t work. Try again in a moment."; return; }
         location.reload(); }},
         h("label",{class:"field",for:"g-email"},"Email address",em),
-        h("label",{class:"field",for:"g-pass"},"Password",pw), show, btn, err);
+        h("label",{class:"field",for:"g-pass"},"Password",h("span",{class:"pw-wrap"},pw,show)), btn, err);
       box=h("div",{class:"box"},h("h2",{text:"Sign in"}),h("p",{text:"Use the email and password FatAtelier sent you."}),form,
         h("button",{type:"button",class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>showGate("link",em.value)},"Email me a sign-in link instead"),gateHelp());
       if(window.portalGate) portalGate(g,art,box); else g.replaceChildren(art,h("div",{class:"form-side"},box)); return;
