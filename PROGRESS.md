@@ -143,3 +143,10 @@ Not done yet
 - Cause: on a device in dark mode (Windows, phones) the sign-in boxes turned near-black (#181C19) while the typed text and caret stayed near-black (#1B1A17), so nothing showed. That was the "black frame" Francis saw.
 - Fix: the sign-in screen is pinned to light colours. Fields are white with dark text, a green caret, a visible frame and a green focus ring. Autofill can't repaint them. A show/hide eye toggle sits inside the password field (48px, with a label for screen readers).
 - Tested in Chromium (which Chrome and Edge are built on) in dark and light mode, desktop and phone. Safari's engine isn't installed here, but the fix uses standard CSS plus the -webkit- rules Safari reads. New dark-mode checks are in the tests.
+
+## Dec 20 (late): Quick Capital pays itself off (Francis's payment plan)
+- Your money comes back in five payments, starting 60 days after you invest (day 60, 90, 120, 150, 180). Each payment returns an equal fifth of the capital plus interest on what's still owed. The first payment carries two months of interest.
+- Interest on what's owed: 0.75% a month minimum, plus 0.05% of the month's sales per $10,000 owed, up to 1.5%. At $82,000 average sales that's 1.16%.
+- $10,000: first payment $2,150 at the minimum ($2,232 average), last $2,015. Total back $10,300 at the minimum, $10,464 average, $10,600 at most. That's 9% / 13.9% / 18% a year on what's owed.
+- The calculator shows the first-payment date, a payment schedule (date, capital, interest at minimum and average, still owed) and the totals. Owner setting added: "First payment, days after the deposit" (60).
+- Funded investments keep their signed terms. The Blend is unchanged.

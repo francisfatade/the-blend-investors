@@ -490,3 +490,13 @@ table.calc th:first-child,table.calc td:first-child{padding-left:14px}
 .pw-eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .pw-eye:hover{color:#1FAA6B}
 .pw-eye:focus-visible{outline:2px solid #1FAA6B;outline-offset:-3px}
+.calc-sched{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface)}
+.cs-head{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--sunk);font-size:12.5px;font-weight:600;color:var(--muted)}
+.cs-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 14px;border-top:1px solid var(--line)}
+.cs-when,.cs-amt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cs-amt{text-align:right}
+.cs-when b,.cs-amt b{font-size:15px;font-weight:600}
+.cs-when span,.cs-amt span{font-size:12.5px;color:var(--muted)}
+.cs-split{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin-top:4px}
+.cs-tot{background:var(--sunk)}
+.cs-tot .cs-amt b{color:var(--bronze)}

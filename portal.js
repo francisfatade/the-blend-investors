@@ -130,7 +130,7 @@ function art(o,cls){
   if(o.kind==="property") return h("div",{class:"art "+(cls||"")},h("img",{src:IMG("front"),decoding:"async",alt:"Rendering of "+o.name,loading:"lazy"}));
   return h("div",{class:"art qc "+(cls||"")},h("img",{src:CLD("xtrim/01_hero",900),alt:"Xtrim Cabinets millwork, made in our Newark shop",loading:"lazy",decoding:"async"}));
 }
-const headline = o => o.kind==="quick_capital" ? (qcSales(o)?`$10,000 pays ${usd(TERMS.qcCalc(10000,calcCfg(o)).min)} to ${usd(TERMS.qcCalc(10000,calcCfg(o)).max)} every month`:`$10,000 pays ${usd(TERMS.monthly(10000,o.rate))} every month`) : `$10,000 becomes ${usd(TERMS.atTerm(10000,o.rate,o.term_months))} at sale`;
+const headline = o => o.kind==="quick_capital" ? (qcSales(o)?`$10,000 comes back as ${usd(TERMS.qcCalc(10000,calcCfg(o)).totMin)} to ${usd(TERMS.qcCalc(10000,calcCfg(o)).totMax)} in ${o.term_months} months`:`$10,000 pays ${usd(TERMS.monthly(10000,o.rate))} every month`) : `$10,000 becomes ${usd(TERMS.atTerm(10000,o.rate,o.term_months))} at sale`;
 const howPaid = o => o.kind==="quick_capital" ? "Every month" : "At sale or refi";
 function commitBar(o){
   const t=P.totals[o.id]||{}; if(!o.show_commitments||!o.raise) return null;
@@ -252,7 +252,7 @@ function vOpp(){
   return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"← All opportunities")),
     h("div",{class:"opphero"},art(o,"hero"),h("div",{class:"opphero-t"},h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name}),h("p",{class:"muted",style:"margin:0",text:o.pitch}),statusChip(o))),
     h("div",{class:"figs figs4"},fig("Raise",o.raise?usdK(o.raise):"Ongoing",o.raise?"Total for this offering":"No fixed total"),fig("Minimum",usdK(o.minimum),"Per investor"),
-      qcSales(o)?fig("Monthly payment",usd(TERMS.qcCalc(10000,calcCfg(o)).min)+" to "+usd(TERMS.qcCalc(10000,calcCfg(o)).max),"Per $10,000, with our sales",true):fig("Target return",ratePct(o.rate)+" a year",o.kind==="quick_capital"?usd(TERMS.monthly(10000,o.rate))+" a month per $10,000":"Simple interest, paid at sale",true),fig("Term",o.term_months+" months",o.kind==="quick_capital"?"Renews until either side stops":"Repaid at sale or refi")),
+      qcSales(o)?fig("Back in "+o.term_months+" months",usd(TERMS.qcCalc(10000,calcCfg(o)).totMin)+" to "+usd(TERMS.qcCalc(10000,calcCfg(o)).totMax),"Per $10,000, paid as you go",true):fig("Target return",ratePct(o.rate)+" a year",o.kind==="quick_capital"?usd(TERMS.monthly(10000,o.rate))+" a month per $10,000":"Simple interest, paid at sale",true),fig("Term",o.term_months+" months",o.kind==="quick_capital"?"Renews until either side stops":"Repaid at sale or refi")),
     h("div",{class:"cols hero"},
       h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},
         sec("The project",h("p",{style:"margin:0;line-height:1.6",text:d.about||o.pitch}),o.id==="the-blend"?h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>go("design")},"See the drawings and renderings"):null),
@@ -274,7 +274,7 @@ function vOpp(){
 /* ---- Investment calculator: slider + typed amount. Settings live in offering.details.calc (owner-editable). ---- */
 const calcCfg = o => { const c=Object.assign(TERMS.calcDefaults(o.kind),(det(o).calc)||{}); c.min_amt=Math.max(+c.min_amt||0,+o.minimum||0); c.max_amt=Math.max(c.min_amt,+c.max_amt||c.min_amt); c.default_amt=Math.min(c.max_amt,Math.max(c.min_amt,+c.default_amt||c.min_amt)); return c; };
 const qcSales = o => o.kind==="quick_capital" && calcCfg(o).model==="sales_share";
-const paysText = o => { if(!qcSales(o)) return o.pays; const r=TERMS.qcCalc(10000,calcCfg(o)); return `Every month: at least ${usd(r.min)} for every $10,000, more when our sales are higher, up to ${usd(r.max)}.`; };
+const paysText = o => { if(!qcSales(o)) return o.pays; const r=TERMS.qcCalc(10000,calcCfg(o)); const W=["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"]; return `Your money comes back in ${W[r.n]||r.n} payments, starting ${r.delay} days after you invest.`; };
 const pctx = (x,dp) => (Math.round(x*100*Math.pow(10,dp==null?1:dp))/Math.pow(10,dp==null?1:dp)).toLocaleString("en-US")+"%";
 function calcPanel(o){
   const c=calcCfg(o), qc=o.kind==="quick_capital", sales=qcSales(o);
@@ -285,20 +285,25 @@ function calcPanel(o){
   const row=(k,v,cls)=>h("div",{class:"row"+(cls?" "+cls:"")},h("span",{text:k}),h("b",{text:v}));
   const fill=()=>{ const lo=+slide.min, hi=+slide.max; slide.style.setProperty("--p",((+slide.value-lo)/Math.max(1,hi-lo)*100)+"%"); };
   const draw=a=>{
-    if(qc&&sales){ const r=TERMS.qcCalc(a,c,o.term_months||6);
+    if(qc&&sales){ const r=TERMS.qcCalc(a,c,o.term_months||6,today()), W=["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
+      const sch=h("div",{class:"calc-sched",role:"list","aria-label":"Payment schedule"},
+        h("div",{class:"cs-head"},h("span",{text:"Payment schedule"}),h("span",{text:"Minimum · average"})),
+        ...r.min.rows.map((x,k)=>{ const v=r.avg.rows[k]; return h("div",{class:"cs-row",role:"listitem"},
+          h("div",{class:"cs-when"},h("b",{text:fdate(x.date)}),h("span",{text:`Payment ${x.n} · day ${x.day}`})),
+          h("div",{class:"cs-amt"},h("b",{text:usd(x.payment)}),h("span",{text:usd(v.payment)})),
+          h("div",{class:"cs-split",text:`${usd(x.capital)} of your money + ${usd(x.interest)} interest (${usd(v.interest)} average) · ${usd(x.balance)} still owed`})); }),
+        h("div",{class:"cs-row cs-tot"},h("div",{class:"cs-when"},h("b",{text:"Total back"})),h("div",{class:"cs-amt"},h("b",{text:usd(r.totMin)}),h("span",{text:usd(r.totAvg)}))));
       out.replaceChildren(
-        h("div",{class:"calc-big"},h("span",{class:"label",text:"Monthly, at our average sales"}),h("b",{text:usd(r.avg)}),h("span",{class:"small muted",text:"Never less than "+usd(r.min)+" a month"})),
+        h("div",{class:"calc-big"},h("span",{class:"label",text:"Total back, at our average sales"}),h("b",{text:usd(r.totAvg)}),
+          h("span",{class:"small muted",text:`At least ${usd(r.totMin)}. At most ${usd(r.totMax)}.`})),
         h("div",{class:"ret"},
-          row("Minimum, every month",usd(r.min)),
-          row(`Average month (${usdK(c.sales_avg)} of sales)`,usd(r.avg)),
-          row(`Slow month (${usdK(c.sales_slow)})`,usd(r.slow)),
-          row(`Strong month (${usdK(c.sales_strong)})`,usd(r.strong)+(r.capped?" (top rate)":""))),
-        h("div",{class:"ret"},
-          row(`Back after ${r.months} months, at the minimum`,usd(r.totMin)),
-          row(`Back after ${r.months} months, at average sales`,usd(r.totAvg)),
-          row(`Back after ${r.months} months, at most`,usd(r.totMax),"total")),
-        h("p",{class:"small",style:"margin:0",text:`About ${pctx(r.yrMin)} a year at the minimum, ${pctx(r.yrAvg)} at average sales, ${pctx(r.yrMax)} at most.`}),
-        h("p",{class:"fine",text:`How it works: ${pctx(c.min_pct,2)} of your amount every month, plus ${pctx(c.share_pct,2)} of that month’s sales for every $10,000 you invest, up to ${pctx(c.cap_pct,2)} a month. Your money comes back at the end of a term.`}));
+          row("First payment",fdate(r.min.rows[0].date)),
+          row("First payment, at the minimum",usd(r.firstMin)),
+          row("First payment, at average sales",usd(r.firstAvg)),
+          row(`Then ${W[r.n-1]||r.n-1} more, down to`,usd(r.lastMin))),
+        sch,
+        h("p",{class:"small",style:"margin:0",text:`Interest on what you’re still owed: ${pctx(r.yrMin)} a year at the minimum, ${pctx(r.yrAvg)} at average sales, ${pctx(r.yrMax)} at most.`}),
+        h("p",{class:"fine",text:`Each payment returns part of your money plus interest on what’s still owed: ${pctx(c.min_pct,2)} a month, plus ${pctx(c.share_pct,2)} of that month’s sales for every $10,000 owed, up to ${pctx(c.cap_pct,2)}. A slow month (${usdK(c.sales_slow)}) pays ${pctx(r.rate.slow,2)}; a strong one (${usdK(c.sales_strong)}) ${pctx(r.rate.strong,2)}. Dates assume you invest today.`}));
     } else if(qc){ const m=TERMS.monthly(a,o.rate);
       out.replaceChildren(h("div",{class:"calc-big"},h("span",{class:"label",text:"Paid to you every month"}),h("b",{text:usd(m)})),
         h("div",{class:"ret"},row(`Over one ${o.term_months}-month term`,usd(m*o.term_months)),row(`Back after ${o.term_months} months`,usd(a+m*o.term_months),"total")));
@@ -324,7 +329,7 @@ function interestSheet(o,existing){
   const opts=det(o).options||[]; const pref=opts.length?h("select",{id:"is-pref"},...opts.map(x=>h("option",{value:x,text:x}))):null;
   const qs=h("textarea",{id:"is-q",rows:"3",placeholder:"Anything you’d like us to answer on the call"}); if(existing&&existing.questions) qs.value=existing.questions;
   const err=h("div",{class:"err"}), hint=h("div",{class:"small muted"});
-  const upd=()=>{ const v=num(a.value); hint.textContent=v? (o.kind==="quick_capital"?(qcSales(o)?`${usd(v)} would pay at least ${usd(TERMS.qcCalc(v,calcCfg(o)).min)} a month, about ${usd(TERMS.qcCalc(v,calcCfg(o)).avg)} at our average sales.`:`${usd(v)} would pay ${usd(TERMS.monthly(v,o.rate))} every month.`):`${usd(v)} would become ${usd(TERMS.atTerm(v,o.rate,o.term_months))} at a ${o.term_months}-month sale.`):""; };
+  const upd=()=>{ const v=num(a.value); hint.textContent=v? (o.kind==="quick_capital"?(qcSales(o)?`${usd(v)} comes back in ${TERMS.qcCalc(v,calcCfg(o)).n} payments starting ${calcCfg(o).first_payment_delay_days} days after you invest: about ${usd(TERMS.qcCalc(v,calcCfg(o)).totAvg)} in all at our average sales.`:`${usd(v)} would pay ${usd(TERMS.monthly(v,o.rate))} every month.`):`${usd(v)} would become ${usd(TERMS.atTerm(v,o.rate,o.term_months))} at a ${o.term_months}-month sale.`):""; };
   a.addEventListener("input",upd); upd();
   const send=h("button",{class:"btn bronze",onclick:async()=>{ const v=Math.round(num(a.value)); if(v<o.minimum){ err.textContent=`The minimum is ${usd(o.minimum)}.`; return; }
     if(S.preview&&S.isOwner){ closeSheet(); startDemo(o,v,pref?pref.value:null,qs.value||null); return; }
@@ -696,11 +701,11 @@ function offeringSheet(o){
   const cc=Object.assign(TERMS.calcDefaults(o.kind),d.calc||{}); const pc=x=>String(Math.round(x*100000)/1000), dol=x=>Math.round(x).toLocaleString("en-US");
   const k={min_amt:h("input",{inputmode:"numeric",value:dol(cc.min_amt)}),max_amt:h("input",{inputmode:"numeric",value:dol(cc.max_amt)}),step:h("input",{inputmode:"numeric",value:dol(cc.step)}),default_amt:h("input",{inputmode:"numeric",value:dol(cc.default_amt)})};
   if(o.kind==="quick_capital") Object.assign(k,{sales:h("input",{type:"checkbox"}),min_pct:h("input",{inputmode:"decimal",value:pc(cc.min_pct)}),share_pct:h("input",{inputmode:"decimal",value:pc(cc.share_pct)}),cap_pct:h("input",{inputmode:"decimal",value:pc(cc.cap_pct)}),
-    sales_avg:h("input",{inputmode:"numeric",value:dol(cc.sales_avg)}),sales_slow:h("input",{inputmode:"numeric",value:dol(cc.sales_slow)}),sales_strong:h("input",{inputmode:"numeric",value:dol(cc.sales_strong)})});
+    delay:h("input",{inputmode:"numeric",value:String(cc.first_payment_delay_days)}),sales_avg:h("input",{inputmode:"numeric",value:dol(cc.sales_avg)}),sales_slow:h("input",{inputmode:"numeric",value:dol(cc.sales_slow)}),sales_strong:h("input",{inputmode:"numeric",value:dol(cc.sales_strong)})});
   if(k.sales) k.sales.checked=cc.model==="sales_share";
   const readCalc=()=>{ const r={min_amt:num(k.min_amt.value)||cc.min_amt,max_amt:num(k.max_amt.value)||cc.max_amt,step:num(k.step.value)||cc.step,default_amt:num(k.default_amt.value)||cc.default_amt};
     if(k.sales) Object.assign(r,{model:k.sales.checked?"sales_share":"fixed",min_pct:(parseFloat(k.min_pct.value)||0)/100,share_pct:(parseFloat(k.share_pct.value)||0)/100,cap_pct:(parseFloat(k.cap_pct.value)||0)/100,
-      sales_avg:num(k.sales_avg.value),sales_slow:num(k.sales_slow.value),sales_strong:num(k.sales_strong.value)}); return r; };
+      first_payment_delay_days:Math.max(0,parseInt(k.delay.value,10)||0),sales_avg:num(k.sales_avg.value),sales_slow:num(k.sales_slow.value),sales_strong:num(k.sales_strong.value)}); return r; };
   f.status.value=o.status; f.pitch.value=o.pitch||""; f.show.checked=o.show_commitments; f.att.checked=o.attorney_reviewed; f.phase.value=String(d.phase||0);
   f.risks.value=(d.risks||[]).join("\n"); f.why.value=(d.why||[]).join("\n"); f.formd.checked=!!d.form_d_filed;
   const chk=(c,t)=>h("label",{class:"chk full"},c,h("span",{text:t}));
@@ -715,10 +720,11 @@ function offeringSheet(o){
     field("Risks, one per line",f.risks,null,true),field("Why FatAtelier, one per line",f.why,null,true),
     h("h3",{class:"full",style:"margin:8px 0 0",text:"Calculator"}),
     field("Slider from ($)",k.min_amt,"Never below the minimum above"),field("Slider to ($)",k.max_amt),field("Step ($)",k.step),field("Starts at ($)",k.default_amt),
-    k.sales?chk(k.sales,"Pay with a sales share (a monthly minimum plus a share of sales)"):null,
-    k.sales?field("Minimum, % of the amount a month",k.min_pct,"0.75 means $75 a month per $10,000"):null,
-    k.sales?field("Sales share, % of the month’s sales per $10,000",k.share_pct,"0.05 means $50 per $10,000 for every $100,000 of sales"):null,
-    k.sales?field("Top rate, % of the amount a month",k.cap_pct,"1.5 means at most $150 a month per $10,000"):null,
+    k.sales?chk(k.sales,"Pay back as you go: capital in equal parts plus interest on what’s owed"):null,
+    k.sales?field("First payment, days after the deposit",k.delay,"60 means five payments over 6 months"):null,
+    k.sales?field("Minimum interest, % a month on what’s owed",k.min_pct,"0.75 means $75 a month per $10,000 owed"):null,
+    k.sales?field("Sales share, % of the month’s sales per $10,000",k.share_pct,"0.05 adds 0.41% a month at $82,000 of sales"):null,
+    k.sales?field("Top interest rate, % a month",k.cap_pct,"1.5 means at most $150 a month per $10,000 owed"):null,
     k.sales?field("Average monthly sales ($)",k.sales_avg,"Last 12 months"):null,k.sales?field("Slow month ($)",k.sales_slow):null,k.sales?field("Strong month ($)",k.sales_strong):null,
     chk(f.show,"Show the commitments bar to investors"),chk(f.att,"Attorney reviewed: show Why FatAtelier to investors"),chk(f.formd,"Form D filed for this offering")),
     [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
