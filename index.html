@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>The Blend Investor Room</title>
+<title>FatAtelier Investor Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Work+Sans:wght@400;500;600&display=swap">
 <style>
@@ -514,14 +514,13 @@ details.more summary{cursor:pointer;font-size:14px;font-weight:500;padding:4px 0
 <body>
 <div class="gate" id="gate" hidden></div>
 <div id="shell" hidden>
-<div class="mobile-head" id="mhead"><div><h1>The Blend</h1><span>686–688 Bergen Street, Newark</span></div><span id="mrole"></span></div>
+<div class="mobile-head" id="mhead"><div><h1>FatAtelier</h1><span>Investor portal</span></div><span id="mrole"></span></div>
 <div class="app">
   <aside class="rail" aria-label="Project">
     <div class="mark">
       <svg viewBox="0 0 46 22" aria-hidden="true"><path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/></svg>
-      <h1>The Blend</h1>
-      <span>686–688 Bergen Street, Newark</span>
-      <span>Block 2688, Lot 48</span>
+      <h1>FatAtelier</h1>
+      <span>Investor portal</span>
     </div>
     <nav class="nav" id="nav" aria-label="Sections"></nav>
     <div class="who" id="who"></div>
@@ -536,6 +535,7 @@ details.more summary{cursor:pointer;font-size:14px;font-weight:500;padding:4px 0
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
+<link rel="stylesheet" href="portal.css">
 <script>
 /* ============ PURE MATH (tested) ============ */
 function saleModel(p){
@@ -682,14 +682,16 @@ const field=(label,input,hint,full)=>h("label",{class:"field"+(full?" full":"")}
 function renderShell(){
   const open=S.draws.filter(d=>d.status==="requested").length;
   const link=(k,l,cls)=>h("a",{href:"#"+k,"aria-current":tab===k?"page":null,onclick:e=>{e.preventDefault();go(k);}},icon(k),h("span",{text:l}),k==="draws"&&open?h("span",{class:"ct",text:open}):null);
-  $("#nav").replaceChildren(...TABS.map(([k,l])=>link(k,l)));
-  const short={overview:"Home",raise:"Commit",docs:"Docs",design:"Design",plan:"Profit",draws:"Draws",budget:"Budget",ledger:"Ledger",updates:"Updates"};
-  const prim=["overview","raise","draws","docs"];
+  const NAV=window.portalNav?portalNav():{groups:[["",TABS.map(t=>t[0])]],prim:["overview","raise","draws","docs"]};
+  const navKeys=NAV.groups.flatMap(g=>g[1]);
+  $("#nav").replaceChildren(...NAV.groups.flatMap(([g,keys])=>[g?h("div",{class:"navgroup",text:g}):null,...keys.map(k=>link(k,(TABS.find(t=>t[0]===k)||[k,k])[1]))].filter(Boolean)));
+  const short=Object.assign({overview:"Room",raise:"Commit",docs:"Docs",design:"Design",plan:"Profit",draws:"Draws",budget:"Budget",ledger:"Ledger",updates:"Updates"},window.PORTAL_SHORT||{});
+  const prim=NAV.prim;
   const moreOn=!prim.includes(tab);
   $("#bottom").replaceChildren(...prim.map(k=>link(k,short[k])),
     h("a",{href:"#more","aria-current":moreOn?"page":null,onclick:e=>{e.preventDefault();
-      openSheet("All sections",h("nav",{class:"nav",style:"--rail-muted:var(--muted);--rail-ink:var(--ink);--rail-line:var(--sunk)"},...TABS.map(([k,l])=>h("a",{href:"#"+k,"aria-current":tab===k?"page":null,onclick:ev=>{ev.preventDefault();closeSheet();go(k);}},icon(k),h("span",{text:l})))),[h("a",{class:"btn ghost",href:"tel:"+CONTACT.tel},"Call FatAtelier"),h("button",{class:"btn ghost",onclick:()=>{closeSheet();changePasswordSheet();}},"Change password"),h("button",{class:"btn ghost",onclick:async()=>{ await S.sb.auth.signOut(); location.reload(); }},"Sign out")]);}},icon("more"),h("span",{text:moreOn?(short[tab]||"More"):"More"})));
-  const t=TABS.find(x=>x[0]===tab);
+      openSheet("All sections",h("nav",{class:"nav",style:"--rail-muted:var(--muted);--rail-ink:var(--ink);--rail-line:var(--sunk)"},...TABS.filter(t=>navKeys.includes(t[0])).map(([k,l])=>h("a",{href:"#"+k,"aria-current":tab===k?"page":null,onclick:ev=>{ev.preventDefault();closeSheet();go(k);}},icon(k),h("span",{text:l})))),[h("a",{class:"btn ghost",href:"tel:"+CONTACT.tel},"Call FatAtelier"),h("button",{class:"btn ghost",onclick:()=>{closeSheet();changePasswordSheet();}},"Change password"),h("button",{class:"btn ghost",onclick:async()=>{ await S.sb.auth.signOut(); location.reload(); }},"Sign out")]);}},icon("more"),h("span",{text:moreOn?(short[tab]||"More"):"More"})));
+  const t=(window.portalTitle&&portalTitle(tab))||TABS.find(x=>x[0]===tab)||TABS[0];
   const actions=h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"});
   if(dev()&&S.db){
     if(tab==="draws"||tab==="overview") actions.append(h("button",{class:"btn bronze",onclick:()=>drawSheet()},icon("plus"),"New draw request"));
@@ -697,6 +699,7 @@ function renderShell(){
     if(tab==="updates") actions.append(h("button",{class:"btn bronze",onclick:updateSheet},icon("plus"),"Post update"));
     if(tab==="docs"&&S.assets) actions.append(h("button",{class:"btn bronze",onclick:()=>docSheet()},icon("plus"),"Upload document"));
   }
+  if(window.portalActions) portalActions(tab,actions);
   if(tab==="ledger"&&S.downloads&&S.ledger.length) actions.append(h("button",{class:"btn ghost",onclick:exportCsv},icon("download"),"Download CSV"));
   $("#topbar").replaceChildren(h("div",null,h("h2",{text:t[1]}),h("p",{text:t[2]})),actions);
   const who=$("#who"); who.replaceChildren();
@@ -1554,7 +1557,7 @@ function updatePlanResults(){
 function render(){
   const prevFocus=document.activeElement&&document.activeElement.id;
   renderShell();
-  const v={overview:vOverview,raise:vRaise,docs:vDocs,design:vDesign,draws:vDraws,budget:vBudget,ledger:vLedger,updates:vUpdates,plan:vPlan}[tab]();
+  const v=(Object.assign({overview:vOverview,raise:vRaise,docs:vDocs,design:vDesign,draws:vDraws,budget:vBudget,ledger:vLedger,updates:vUpdates,plan:vPlan},window.PORTAL_VIEWS||{})[tab]||vOverview)();
   $("#main").replaceChildren(...[].concat(v).filter(Boolean));
   if(tab==="plan") updatePlanResults();
   if(prevFocus){ const el=document.getElementById(prevFocus); if(el&&el!==document.activeElement){ el.focus(); if(el.setSelectionRange&&el.type==="search"){ const n=el.value.length; el.setSelectionRange(n,n);} } }
@@ -1622,7 +1625,7 @@ function showGate(mode,email){
   const g=$("#gate"); $("#shell").hidden=true; g.hidden=false;
   const art=h("div",{class:"art"},h("img",{src:"login.jpg",alt:"Rendering of The Blend on Bergen Street"}),h("div",null,
     (()=>{const w=document.createElementNS(SVGNS,"svg");w.setAttribute("viewBox","0 0 120 14");w.setAttribute("class","wave");w.setAttribute("aria-hidden","true");w.innerHTML='<path d="M1 8c15-9 30 9 45 0s30-9 45 0 20 6 28 0"/>';return w;})(),
-    h("h1",{text:"The Blend"}),h("span",{text:"686–688 Bergen Street, Newark. Investor room by FatAtelier."})));
+    h("h1",{text:"FatAtelier"}),h("span",{text:"Private investor portal. Quick Capital and The Blend, 686–688 Bergen Street, Newark."})));
   let box;
   if(mode==="notmember"){
     box=h("div",{class:"box"},h("h2",{text:"You’re signed in, but not on the list yet"}),
@@ -1672,7 +1675,7 @@ function showGate(mode,email){
   g.replaceChildren(art,h("div",{class:"form-side"},box));
 }
 
-(async function boot(){
+async function boot(){
   const C=window.BLEND_CONFIG||{};
   if(!window.supabase||!C.url){ $("#shell").hidden=false; render(); return; }
   const sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,detectSessionInUrl:true,flowType:"implicit"}});
@@ -1702,8 +1705,9 @@ function showGate(mode,email){
   db.doc("project/raise").onSnapshot(s=>{ S.raise=s.exists?s.data():null; schedule(); },()=>{});
   if(S.isOwner){ db.collection("pledges").onSnapshot(snap=>{ S.pledges=snap.docs.map(d=>Object.assign({id:d.id},d.data())); resolveNames(); schedule(); },()=>{}); loadMembers(); }
   else db.doc("pledges/"+email).onSnapshot(s=>{ S.myPledge=s.exists?Object.assign({id:s.id},s.data()):null; schedule(); },()=>{});
+  if(window.portalBoot) await portalBoot(sb,email,meRow);
   render();
-})();
+}
 async function resolveNames(){
   if(!S.user) return;
   const ids=[...new Set(S.draws.flatMap(d=>[d.decidedBy,d.requestedBy]).concat(S.pledges.map(p=>p.id)).filter(Boolean))]; if(!ids.length) return;
@@ -1712,5 +1716,6 @@ async function resolveNames(){
   if(ch) schedule();
 }
 </script>
+<script src="portal.js"></script>
 </body>
 </html>
