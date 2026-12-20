@@ -16,8 +16,8 @@ Read this first when switching between laptop and office computer. Newest entry 
 - How it works rebuilt to the design doc storyboard: 8 animated drawn scenes (invite envelope, blueprint + turning
   cube, design/make/build with CNC and crew, two doors, handshake/sign/safe, building rising + ledger, referral,
   end card), Replay, Skip; still frames with reduced motion. Cloudinary not needed for this.
-- Found: Joseph's row in `members` is gone (his sign-in account still exists), so he can't open the portal. Not restored
-  yet: waiting for Francis to say so.
+- Found: Joseph's row in `members` is gone (his sign-in account still exists), so he can't open the portal. Francis decided
+  (Dec 20) to leave him off; don't restore unless he asks.
 
 ## 2026-12-20, later (Claude Code, cloud session)
 
