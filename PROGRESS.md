@@ -88,3 +88,10 @@ Not done yet
 - Photos: Cloudinary (veez5nrw), delivered with f_auto,q_auto,w_<screen>: xtrim/01_hero, 02_island, 03_macro, 04_drawer, 05_tall, 06_evening, asooke-cargo/01_shop_foreman. Blend renders come from img/. Do not use render-101-* (a client's house).
 - "How it works" in the portal now tells the same business story, with no personal references.
 - Still to do: the real logo file (none found; the wave mark + "FatAtelier | Xtrim Cabinets" stands in). Inside the signed-in portal, messages still say "Francis" (e.g. "Write to Francis"); change these if he wants the business voice there too.
+
+## Dec 20 (evening) — Pictures and sign-in, after Francis's review
+- Francis liked the new direction but not the pictures, and said the page felt like a website. Sign-in must be visible as soon as you arrive.
+- Sign-in now sits on the first screen, under the headline. The header is just the logo, plus a Sign in button that appears after you scroll and takes you back to the form. The section links (Our companies / Invest / Why us / How it works) are gone. So is the slide-in drawer.
+- Why the photos looked weak: most are portrait. The Xtrim set is 1152×2048, and The Blend front and aerial renders are only about 1,000px wide, so stretched full-width on a desktop they went soft. Each photo now sits in a half-width panel beside the text (hero, reel, two ways, how it works), so it stays sharp. Full-width images use only large originals (closet-render-view4-final is 5504px).
+- The gantry photo (shop-cnc), the shop-worker photo (it cropped to just legs) and the weaker Blend renders (rear, study, kitchen) are no longer used on the front page.
+- Blend renders in use: img/front.jpg and img/aerial.jpg (from Supabase project-media img/front.jpg and img/aerial.jpg). These are the ones to have made photoreal and at higher resolution (landscape 3000px+ would allow full-bleed use).

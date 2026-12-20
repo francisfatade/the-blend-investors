@@ -690,10 +690,10 @@ const IMG=(n,w)=>n.startsWith("cld:")?CLD(n.slice(4),w):"img/"+n+".jpg";
 const HIW_SCENES=[
   {img:"cld:xtrim/01_hero",kicker:"Xtrim Cabinets",t:"Two companies, one Newark team",p:"Xtrim Cabinets makes kitchens, vanities and closets in our own shop."},
   {img:"front",kicker:"FatAtelier",t:"Architecture, fabrication and building",p:"The Blend and our large high-end projects, from the first drawing to the keys."},
-  {img:"cld:asooke-cargo/01_shop_foreman",kicker:"The shop",t:"Made at 115 Hanford St, Newark",p:"Our own 10,000 sq ft shop. You’re welcome to visit before you invest."},
+  {img:"cld:closet-render-view4-final",kicker:"The shop",t:"Made at 115 Hanford St, Newark",p:"Our own 10,000 sq ft shop. You’re welcome to visit before you invest."},
   {split:["cld:xtrim/02_island","aerial"],labels:["Quick Capital","The Blend, Newark"],kicker:"You choose",t:"Two ways in",p:"Lend to the business and get paid every month, or fund The Blend for 12 months. Or both."},
-  {img:"study",kicker:"We talk, we sign",t:"A call, then the attorney’s papers",p:"We answer every question first. Papers are drawn up by our attorney, and your money goes to the right account."},
-  {img:"rear",kicker:"You get paid",t:"Follow every phase and every dollar",p:"Your private portal shows every payment, statement and build stage as it happens.",ui:true},
+  {img:"cld:shaker-china-cabinet-render-v2",kicker:"We talk, we sign",t:"A call, then the attorney’s papers",p:"We answer every question first. Papers are drawn up by our attorney, and your money goes to the right account."},
+  {img:"aerial",kicker:"You get paid",t:"Follow every phase and every dollar",p:"Your private portal shows every payment, statement and build stage as it happens.",ui:true},
   {img:"cld:xtrim/06_evening",kicker:"Bring someone",t:"Know someone who should be here?",p:"Introduce them from your portal, and we send the invitation."}];
 function hxTrack(){ const phases=["Permits","Foundation","Frame","Rough-in","Finish","Sale"];
   return h("div",{class:"hx-ui"},h("span",{class:"hx-ui-k",text:"The Blend · build progress"}),
@@ -737,49 +737,49 @@ const faLogo=()=>h("span",{class:"lx-logo"},faMark(),h("b",{text:"FatAtelier"}),
 const lxW=()=>Math.min(2400,Math.ceil((window.innerWidth||1400)*(window.devicePixelRatio||1)/400)*400);
 /* The reel: scrolling scrubs through the photographs, and scrolling back reverses them. */
 const LX_REEL=[
-  {ch:0,img:"cld:xtrim/01_hero"},{ch:0,img:"cld:xtrim/02_island"},{ch:0,img:"cld:xtrim/04_drawer"},{ch:0,img:"cld:xtrim/06_evening"},
-  {ch:1,img:"cld:asooke-cargo/01_shop_foreman"},{ch:1,img:"shop-cnc"},
-  {ch:2,img:"aerial"},{ch:2,img:"rear"},{ch:2,img:"kitchen"}];
+  {ch:0,img:"cld:xtrim/01_hero"},{ch:0,img:"cld:xtrim/02_island"},{ch:0,img:"cld:xtrim/06_evening"},{ch:0,img:"cld:xtrim/04_drawer"},
+  {ch:1,img:"cld:shaker-china-cabinet-render-v2"},{ch:1,img:"cld:closet-render-view4-final"},{ch:1,img:"cld:fatatelier/pantry_wall2_render_v1"},{ch:1,img:"cld:vanity_render_v1"},
+  {ch:2,img:"front"},{ch:2,img:"aerial"}];
 const LX_CH=[
   {k:"Xtrim Cabinets",t:"Kitchens, vanities and closets, made in our own shop.",p:"Our cabinet brand. Designed, cut and assembled in Newark."},
-  {k:"The shop",t:"10,000 sq ft at 115 Hanford St, Newark.",p:"Wall panels, stairs and cabinetry are made here, at cost. You’re welcome to visit."},
-  {k:"FatAtelier",t:"Architecture, fabrication and building.",p:"The Blend and our large high-end projects, from the first drawing to the keys."}];
+  {k:"Our Newark shop",t:"Made by our own hands, at 115 Hanford St.",p:"10,000 sq ft where our millwork, cabinetry, stairs and wall panels are made, at cost. You’re welcome to visit."},
+  {k:"FatAtelier",t:"Architecture, fabrication and building.",p:"The Blend, 686–688 Bergen Street, Newark: designed, made and built by us, from the first drawing to the keys."}];
 const LX_STEPS=[
-  {n:"01",t:"We talk",p:"A call to answer your questions. Nothing is owed until you sign.",img:"study"},
+  {n:"01",t:"We talk",p:"A call to answer your questions. Nothing is owed until you sign.",img:"cld:shaker-china-cabinet-render-v2"},
   {n:"02",t:"You choose",p:"Quick Capital, The Blend, or both.",img:"cld:xtrim/02_island"},
   {n:"03",t:"We sign",p:"Papers drawn up by our attorney. Your money goes to the right account.",img:"cld:xtrim/03_macro"},
-  {n:"04",t:"You get paid",p:"And you follow it all in your private portal.",img:"rear",ui:true}];
+  {n:"04",t:"You get paid",p:"And you follow it all in your private portal.",img:"front",ui:true}];
 window.portalGate=function(g,art,box){
-  const wasOpen=!!g.querySelector(".lx.signin"); g.classList.add("landing"); document.body.classList.add("lx-on");
-  const W=lxW(), src=n=>IMG(n,W);
-  // the public page carries no phone number or personal address: help points to the invitation request instead
+  g.classList.add("landing"); document.body.classList.add("lx-on");
+  const W=lxW(), src=n=>IMG(n,W), half=n=>IMG(n,Math.min(1600,Math.ceil(W/2/200)*200+200));
+  // the public page carries no phone number or personal address: help points to an email instead
   box.querySelectorAll(".gatehelp").forEach(x=>x.replaceChildren("Need access or help signing in? ",h("a",{href:"mailto:francisfatade@fatatelier.com?subject=Investor%20sign-in%20help",text:"Email us"}),"."));
-  const drawer=h("aside",{class:"lx-drawer",role:"dialog","aria-modal":"true","aria-label":"Investor sign in"},
-    h("button",{type:"button",class:"lx-x","aria-label":"Close",onclick:()=>openDrawer(false)},"×"),h("div",{class:"lx-drawer-in"},faLogo(),box));
-  const scrim=h("div",{class:"lx-scrim",onclick:()=>openDrawer(false)});
-  function openDrawer(on){ page.classList.toggle("signin",on); if(on){ const i=drawer.querySelector("input"); if(i) setTimeout(()=>i.focus({preventScroll:true}),350);} }
-  g.onkeydown=e=>{ if(e.key==="Escape") openDrawer(false); };
-  const signBtn=(cls,label)=>h("button",{type:"button",class:"lx-btn "+cls,onclick:()=>openDrawer(true)},label||"Sign in");
+  // sign in lives on the first screen; every Sign in button brings you back to it
+  const toSignin=()=>{ g.scrollTo({top:0,behavior:"smooth"}); const i=box.querySelector("input"); if(i) setTimeout(()=>i.focus({preventScroll:true}),500); };
+  const signBtn=(cls,label)=>h("button",{type:"button",class:"lx-btn "+cls,onclick:toSignin},label||"Sign in");
   const jump=(href,cls,label)=>h("a",{class:"lx-btn "+cls,href},label);
   const ask=h("a",{class:"lx-btn line",href:"mailto:francisfatade@fatatelier.com?subject=Investor%20invitation"},"Request an invitation");
 
-  const hero=h("section",{class:"lx-hero","data-tone":"dark"},
-    h("div",{class:"lx-bg"},h("img",{src:IMG("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"})),
-    h("div",{class:"lx-hero-top"},
-      h("span",{class:"lx-kick",text:"Private invitation · Friends and family"}),
-      h("h1",null,...["Invest with the team that","designs it, makes it","and builds it."].map((l,i)=>h("span",{class:"lx-line",style:`--i:${i}`},h("span",{text:l})))),
-      h("p",{text:"Two companies, one Newark team, and two simple ways for your money to work with us."})),
-    h("div",{class:"lx-hero-cta"},signBtn("go"),jump("#lx-how","glass","How it works")),
-    h("a",{class:"lx-cue",href:"#lx-reel","aria-label":"Scroll"},h("i")));
+  const hero=h("section",{class:"lx-hero","data-tone":"light"},
+    h("div",{class:"lx-hero-l"},
+      h("div",{class:"lx-hero-top"},
+        h("span",{class:"lx-kick",text:"Private invitation · Friends and family"}),
+        h("h1",null,...["Invest with the team that","designs it, makes it","and builds it."].map((l,i)=>h("span",{class:"lx-line",style:`--i:${i}`},h("span",{text:l})))),
+        h("p",{text:"Two companies, one Newark team, and two simple ways for your money to work with us."})),
+      h("div",{class:"lx-signin",id:"lx-signin"},box),
+      h("a",{class:"lx-more",href:"#lx-reel"},h("i"),"See who you invest with")),
+    h("div",{class:"lx-hero-r"},h("div",{class:"lx-bg"},h("img",{src:half("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"})),
+      h("span",{class:"lx-tag",text:"The Blend · 686–688 Bergen Street, Newark"})));
 
-  const frames=LX_REEL.map((f,i)=>h("div",{class:"lx-frame"},h("img",{src:src(f.img),alt:"",decoding:"async",loading:i<2?"eager":"lazy"})));
+  const frames=LX_REEL.map((f,i)=>h("div",{class:"lx-frame"},h("img",{src:half(f.img),alt:"",decoding:"async",loading:i<2?"eager":"lazy"})));
   const caps=LX_CH.map((c,i)=>h("div",{class:"lx-cap"+(i?"":" on")},h("span",{class:"lx-kick",text:c.k}),h("h2",{text:c.t}),h("p",{text:c.p})));
   const chips=LX_CH.map((c,i)=>h("span",{class:i?"":"on"},h("i",null,h("b")),c.k));
-  const reel=h("section",{class:"lx-reel",id:"lx-reel","data-tone":"dark"},h("div",{class:"lx-pin"},h("div",{class:"lx-frames"},...frames),h("div",{class:"lx-veil"}),
-    h("div",{class:"lx-intro"},h("span",{class:"lx-kick",text:"Who you invest with"}),h("h2",{text:"Two companies. One Newark team."})),
-    h("div",{class:"lx-caps"},...caps),h("div",{class:"lx-chips"},...chips)));
+  const reel=h("section",{class:"lx-reel",id:"lx-reel","data-tone":"light"},h("div",{class:"lx-pin"},
+    h("div",{class:"lx-reel-t"},h("div",{class:"lx-intro"},h("span",{class:"lx-kick",text:"Who you invest with"}),h("h2",{text:"Two companies. One Newark team."})),
+      h("div",{class:"lx-caps"},...caps),h("div",{class:"lx-chips"},...chips)),
+    h("div",{class:"lx-frames"},...frames)));
 
-  const way=(img,k,t,p,id)=>h("article",{class:"lx-way",id},h("div",{class:"lx-bg"},h("img",{src:src(img),alt:t,loading:"lazy"})),
+  const way=(img,k,t,p,id)=>h("article",{class:"lx-way",id},h("div",{class:"lx-bg"},h("img",{src:half(img),alt:t,loading:"lazy"})),
     h("div",{class:"lx-way-t"},h("span",{class:"lx-kick",text:k}),h("h2",{text:t}),h("p",{text:p})),
     h("div",{class:"lx-way-cta"},signBtn("go","Sign in to see terms"),jump("#lx-how","glass","How it works")));
   const ways=h("section",{class:"lx-ways",id:"lx-ways","data-tone":"dark"},
@@ -795,7 +795,7 @@ window.portalGate=function(g,art,box){
       ["Every","dollar in view","Your private portal shows every payment, statement and build stage."]].map(([a,b,c])=>
       h("div",{class:"lx-why-i"},h("strong",{text:a,"data-n":/^\d/.test(a)?a:""}),h("span",{text:b}),h("p",{text:c})))));
 
-  const stepImgs=LX_STEPS.map((s,i)=>h("div",{class:"lx-sframe"+(i?"":" on")},h("img",{src:src(s.img),alt:"",loading:"lazy"}),s.ui?hxTrack():null));
+  const stepImgs=LX_STEPS.map((s,i)=>h("div",{class:"lx-sframe"+(i?"":" on")},h("img",{src:half(s.img),alt:"",loading:"lazy"}),s.ui?hxTrack():null));
   const steps=LX_STEPS.map((s,i)=>h("li",{class:i?"":"on"},h("span",{class:"lx-sn",text:s.n}),h("div",null,h("h3",{text:s.t}),h("p",{text:s.p}))));
   const bar=h("i",{class:"lx-howbar"});
   const how=h("section",{class:"lx-how",id:"lx-how","data-tone":"light"},h("div",{class:"lx-pin"},
@@ -803,15 +803,13 @@ window.portalGate=function(g,art,box){
       h("div",{class:"lx-howrail"},bar),h("ol",{class:"lx-steps"},...steps)),
     h("div",{class:"lx-how-img"},...stepImgs)));
 
-  const close=h("section",{class:"lx-close","data-tone":"dark"},h("div",{class:"lx-bg"},h("img",{src:src("cld:xtrim/02_island"),alt:"",loading:"lazy"})),
+  const close=h("section",{class:"lx-close","data-tone":"dark"},h("div",{class:"lx-bg"},h("img",{src:src("cld:closet-render-view4-final"),alt:"",loading:"lazy"})),
     h("div",{class:"lx-close-t"},h("span",{class:"lx-kick",text:"Private, and by invitation"}),h("h2",{text:"Your money, working where you can see it."}),
       h("p",{text:"Sign in with the email we invited you with, or ask us for an invitation."}),h("div",{class:"lx-row"},signBtn("go"),ask)));
   const foot=h("footer",{class:"lx-foot","data-tone":"light"},h("div",{class:"lx-foot-a"},faLogo(),h("span",{text:"Newark, New Jersey"})),
     h("p",{text:"Private offerings under SEC Rule 506(b), made only to people we know personally. Nothing on this page is an offer to sell or a solicitation of an offer to buy securities. Terms are shared only inside the portal."}));
-  const nav=h("header",{class:"lx-nav"},h("a",{href:"#",class:"lx-home","aria-label":"Top",onclick:e=>{e.preventDefault();g.scrollTo({top:0,behavior:"smooth"});}},faLogo()),
-    h("nav",null,h("a",{href:"#lx-reel",text:"Our companies"}),h("a",{href:"#lx-ways",text:"Invest"}),h("a",{href:"#lx-why",text:"Why us"}),h("a",{href:"#lx-how",text:"How it works"})),
-    signBtn("nav"));
-  const page=h("div",{class:"lx"},nav,hero,reel,ways,why,how,close,foot,scrim,drawer);
+  const nav=h("header",{class:"lx-nav"},h("a",{href:"#",class:"lx-home","aria-label":"Top",onclick:e=>{e.preventDefault();toSignin();}},faLogo()),signBtn("nav"));
+  const page=h("div",{class:"lx"},nav,hero,reel,ways,why,how,close,foot);
   g.replaceChildren(page);
   page.querySelectorAll('a[href^="#lx-"]').forEach(a=>a.addEventListener("click",e=>{ e.preventDefault(); const t=page.querySelector(a.getAttribute("href")); if(t) g.scrollTo({top:t.offsetTop,behavior:"smooth"}); }));
 
@@ -819,23 +817,21 @@ window.portalGate=function(g,art,box){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const tones=[...page.querySelectorAll("[data-tone]")];
-  const heroImg=hero.querySelector(".lx-bg img"), heroTop=hero.querySelector(".lx-hero-top");
-  const intro=reel.querySelector(".lx-intro");
+  const heroImg=hero.querySelector(".lx-bg img");
   let ticking=false, lastCh=-1, lastStep=-1;
   function frame(){
     ticking=false; const y=g.scrollTop, vh=g.clientHeight;
     // nav colour follows the section under it
     const under=tones.find(s=>s.offsetTop<=y+30&&s.offsetTop+s.offsetHeight>y+30);
-    nav.classList.toggle("light",!!under&&under.dataset.tone==="light"); nav.classList.toggle("solid",y>vh*.5);
+    nav.classList.toggle("dark",!!under&&under.dataset.tone==="dark"); nav.classList.toggle("solid",y>hero.offsetHeight*.7);
     // hero: slow parallax and fade
-    if(!reduce&&y<vh*1.2){ heroImg.style.transform=`translate3d(0,${y*.25}px,0) scale(${1+y/vh*.06})`; heroTop.style.opacity=String(clamp(1-y/(vh*.55),0,1)); heroTop.style.transform=`translate3d(0,${-y*.15}px,0)`; }
+    if(!reduce&&y<vh*1.2) heroImg.style.transform=`translate3d(0,${y*.18}px,0) scale(${1.02+y/vh*.05})`;
     // reel: scrub through the photographs
     const rTop=reel.offsetTop, rLen=reel.offsetHeight-vh, p=clamp((y-rTop)/rLen,0,1), n=frames.length;
     const f=p*(n-1)*1.0, base=Math.floor(f), frac=f-base;
     frames.forEach((el,i)=>{ let o=0; if(i===base) o=1; else if(i===base+1) o=reduce?(frac>.5?1:0):clamp((frac-.55)/.4,0,1);
       el.style.opacity=String(o); el.style.zIndex=String(i===base+1?2:1);
       if(!reduce&&o>0){ const life=clamp((f-i+1)/2,0,1); el.firstChild.style.transform=`scale(${1.14-.14*life}) translate3d(${(LX_REEL[i].ch===1?-1:1)*(1-life)*1.5}%,0,0)`; } });
-    intro.style.opacity=String(clamp(1-p*9,0,1));
     const ch=LX_REEL[clamp(Math.round(f),0,n-1)].ch;
     if(ch!==lastCh){ lastCh=ch; caps.forEach((c,i)=>c.classList.toggle("on",i===ch)); chips.forEach((c,i)=>{ c.classList.toggle("on",i===ch); c.classList.toggle("past",i<ch); }); }
     const span=LX_REEL.map((r,i)=>i).filter(i=>LX_REEL[i].ch===ch); const cp=clamp((f-span[0]+.5)/span.length,0,1);
@@ -855,7 +851,7 @@ window.portalGate=function(g,art,box){
     el.querySelectorAll("strong[data-n]").forEach(s=>{ const raw=s.dataset.n; if(!raw||reduce) return; const target=parseInt(raw.replace(/\D/g,""),10), suf=raw.replace(/[\d,]/g,""); const t0=performance.now();
       const step=t=>{ const k=clamp((t-t0)/1400,0,1), v=Math.round(target*(1-Math.pow(1-k,3))); s.textContent=v.toLocaleString("en-US")+suf; if(k<1) requestAnimationFrame(step); }; requestAnimationFrame(step); }); }),{root:g,threshold:.25});
   page.querySelectorAll(".lx-head,.lx-why-grid,.lx-close-t,.lx-way-t").forEach(el=>{ el.classList.add("rv"); rv.observe(el); });
-  if(wasOpen||location.hash==="#signin") openDrawer(true);
+  if(location.hash==="#signin") setTimeout(toSignin,300);
 };
 /* ================= wiring into index.html ================= */
 const PORTAL_TABS={
