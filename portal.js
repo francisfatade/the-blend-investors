@@ -684,58 +684,124 @@ function offeringSheet(o){
 }
 
 /* ================= HOW IT WORKS (still frames) ================= */
+const figure=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="7" fill="${c||"var(--oak)"}" stroke="none"/><path d="M${x-10} ${y+30}c0-12 4-20 10-20s10 8 10 20" fill="${c||"var(--oak)"}" stroke="none"/>`;
 const HIW_ART=[
- /* 1 invite: envelope, seal, letter rising */
- `<g class="rise" style="--d:.9s"><rect x="138" y="22" width="84" height="56" rx="4" fill="var(--surface)"/><path d="M150 38h60M150 50h44M150 62h52" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/></g>
-  <rect class="ln" pathLength="1" x="112" y="60" width="136" height="76" rx="6" style="--d:0s"/><path class="ln" pathLength="1" d="M112 62l68 44 68-44" style="--d:.4s"/>
-  <circle class="pop" cx="180" cy="106" r="11" fill="var(--bronze)" stroke="none" style="--d:1.3s"/>`,
- /* 2 project: document + rising bars */
- `<rect class="ln" pathLength="1" x="70" y="22" width="96" height="114" rx="6"/><path class="ln" pathLength="1" d="M86 46h64M86 62h48M86 78h56M86 94h40" style="--d:.4s"/>
-  <path class="ln" pathLength="1" d="M200 136h110" style="--d:.2s"/>
-  <rect class="grow" x="210" y="96" width="20" height="40" fill="var(--oak)" stroke="none" style="--d:.7s"/><rect class="grow" x="242" y="74" width="20" height="62" fill="var(--oak)" stroke="none" style="--d:.9s"/><rect class="grow" x="274" y="46" width="20" height="90" fill="var(--bronze)" stroke="none" style="--d:1.1s"/>`,
- /* 3 one team: draw -> make -> build */
- `<path class="ln" pathLength="1" d="M92 78h176" stroke-dasharray="1" style="--d:.9s"/>
-  <circle class="pop" cx="70" cy="78" r="34" fill="var(--rail)" style="--d:0s"/><path class="ln" pathLength="1" d="M56 94l26-30 6 6-26 30-8 2z" style="--d:.2s"/>
-  <circle class="pop" cx="180" cy="78" r="34" fill="var(--rail)" style="--d:.35s"/><path class="ln" pathLength="1" d="M160 60h40v38h-40zM160 79h40M180 60v38" style="--d:.55s"/>
-  <circle class="pop" cx="290" cy="78" r="34" fill="var(--rail)" style="--d:.7s"/><path class="ln" pathLength="1" d="M270 98V76l20-16 20 16v22zM284 98V84h12v14" style="--d:.9s"/>
-  <text class="rise" x="70" y="136" style="--d:1.2s">Design</text><text class="rise" x="180" y="136" style="--d:1.3s">Make</text><text class="rise" x="290" y="136" style="--d:1.4s">Build</text>`,
- /* 4 two ways: fork to coins and house */
- `<path class="ln" pathLength="1" d="M40 78h70c40 0 40-40 80-40h40" style="--d:0s"/><path class="ln" pathLength="1" d="M110 78c40 0 40 40 80 40h40" style="--d:.2s"/>
-  <circle class="pop" cx="246" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:.9s"/><circle class="pop" cx="270" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.1s"/><circle class="pop" cx="294" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.3s"/><circle class="pop" cx="318" cy="38" r="9" fill="var(--bronze)" stroke="none" style="--d:1.5s"/>
-  <path class="ln" pathLength="1" d="M246 134v-24l20-16 20 16v24z" style="--d:1s"/>
-  <text class="rise" x="300" y="66" style="--d:1.6s">Monthly</text><text class="rise" x="318" y="126" style="--d:1.6s">12 months</text>`,
- /* 5 talk, sign, fund */
- `<rect class="ln" pathLength="1" x="46" y="34" width="50" height="90" rx="10"/><path class="ln" pathLength="1" d="M64 112h14" style="--d:.3s"/>
-  <path class="ln" pathLength="1" d="M128 104c10-30 20-30 24-8s14 18 22-6 14-14 20 6" stroke="var(--bronze)" style="--d:.6s"/><path class="ln" pathLength="1" d="M126 120h76" style="--d:.5s"/>
-  <path class="ln" pathLength="1" d="M214 80h26m-8-8 8 8-8 8" style="--d:1.1s"/>
-  <path class="ln" pathLength="1" d="M256 60l36-20 36 20zM262 66v44M280 66v44M304 66v44M322 66v44M252 116h80" style="--d:1.3s"/>`,
- /* 6 watch every phase and dollar */
- `${[0,1,2,3,4,5].map(i=>`<rect x="${40+i*48}" y="56" width="42" height="8" rx="4" fill="var(--rail-line,#3a352f)" stroke="none"/><rect class="fill" x="${40+i*48}" y="56" width="42" height="8" rx="4" fill="${i<4?"var(--oak)":"var(--bronze)"}" stroke="none" style="--d:${.15+i*.22}s"/>`).join("")}
-  ${["Permits","Foundation","Frame","Rough-in","Finish","Sale"].map((t,i)=>`<text class="rise" x="${61+i*48}" y="84" style="--d:${.2+i*.22}s;font-size:10px">${t}</text>`).join("")}
-  ${[0,1,2,3].map(i=>`<ellipse class="pop" cx="180" cy="${132-i*9}" rx="22" ry="6" fill="var(--bronze)" stroke="var(--rail)" style="--d:${1.4+i*.18}s"/>`).join("")}`,
- /* 7 introduce someone */
- `<circle class="ln" pathLength="1" cx="100" cy="58" r="18"/><path class="ln" pathLength="1" d="M68 124c0-24 14-36 32-36s32 12 32 36" style="--d:.2s"/>
-  <path class="ln" pathLength="1" d="M146 78h68" stroke-dasharray="4 6" style="--d:.6s"/>
-  <circle class="pop" cx="180" cy="78" r="13" fill="var(--bronze)" stroke="none" style="--d:.9s"/><path class="pop" d="M174 78h12M180 72v12" stroke="var(--rail)" style="--d:1s"/>
-  <circle class="ln" pathLength="1" cx="260" cy="58" r="18" style="--d:1.1s"/><path class="ln" pathLength="1" d="M228 124c0-24 14-36 32-36s32 12 32 36" style="--d:1.3s"/>`];
-function howItWorks(){
-  const scenes=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Every opportunity shows what it is, how you get paid and the risks, in dollars."],
-    ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
-    ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the right account."],["Watch every phase and every dollar","Your portfolio shows what’s earned and paid, the build phase, draws and receipts."],
-    ["Want to bring someone?","Introduce them, and Francis sends the invite himself."]];
-  const SLIDE=5600; let k=0, timer=0, paused=false; const box=h("div",{class:"hiw"});
-  const done=()=>{ clearTimeout(timer); closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} };
-  const art=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 360 150"); s.setAttribute("aria-hidden","true"); s.setAttribute("class","hiw-art"); s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${HIW_ART[k]}</g>`; return s; };
-  const tick=()=>{ clearTimeout(timer); if(!paused&&k<scenes.length-1) timer=setTimeout(()=>{ if(!box.isConnected) return; k++; show(); },SLIDE); };
+ /* 1 Invite: envelope slides in, flap opens, letter rises */
+ `<g class="slide" style="--fx:-140px;--d:0s">
+   <path class="flap" d="M118 60l62 40 62-40z" fill="var(--rail)" style="--d:1s"/>
+   <g class="rise" style="--d:1.5s;--ry:44px"><rect x="136" y="24" width="88" height="62" rx="4" fill="var(--surface)" stroke="none"/><path d="M150 42h60M150 54h44M150 66h52" stroke="var(--line)" stroke-width="3"/></g>
+   <path d="M118 60h124v76H118z" fill="var(--rail)"/><path d="M118 136l50-38M242 136l-50-38" opacity=".6"/>
+   <circle class="pop" cx="180" cy="104" r="11" fill="var(--bronze)" stroke="none" style="--d:.6s"/><path class="pop" d="M174 104c2-3 4-3 6 0s4 3 6 0" stroke="var(--surface)" stroke-width="1.6" style="--d:.7s"/></g>`,
+ /* 2 Look: blueprint lines on a phone draw The Blend; a cube turns beside it */
+ `<rect class="ln" pathLength="1" x="70" y="14" width="78" height="124" rx="12"/><path class="ln" pathLength="1" d="M100 128h18" style="--d:.3s"/>
+  <path class="ln" pathLength="1" d="M80 112h58M84 112V54h50v58M84 54l25-14 25 14" stroke="var(--bronze)" style="--d:.5s"/>
+  <path class="ln" pathLength="1" d="M92 64h10v12H92zM116 64h10v12h-10zM92 86h10v12H92zM116 86h10v26h-10z" stroke-width="1.6" style="--d:1.1s"/>
+  <g class="spin" style="transform-origin:262px 76px"><path class="ln" pathLength="1" d="M262 40l34 18v38l-34 18-34-18V58zM228 58l34 18 34-18M262 76v38" style="--d:.8s"/></g>
+  <text class="rise" x="262" y="140" style="--d:1.6s">Diamond Cube</text>`,
+ /* 3 Built by us: drawing -> Newark shop CNC -> crew carries the panel to site */
+ `<rect class="ln" pathLength="1" x="22" y="40" width="70" height="80" rx="4"/><path class="ln" pathLength="1" d="M32 104V66l25-14 25 14v38z" stroke="var(--bronze)" style="--d:.3s"/>
+  <path class="ln" pathLength="1" d="M128 44h96M132 44v76M220 44v76M124 120h104" style="--d:.5s"/>
+  <rect class="pop" x="146" y="88" width="60" height="22" rx="2" fill="var(--oak)" stroke="none" style="--d:.9s"/>
+  <g class="loopx" style="--dx:44px;--d:1.1s"><rect x="146" y="44" width="12" height="30" fill="var(--rail)"/><path d="M152 74v12" stroke="var(--bronze)" stroke-width="3"/></g>
+  <path class="ln" pathLength="1" d="M262 120V82l32-24 32 24v38z" style="--d:.7s"/>
+  <g class="carry" style="--d:1.6s">${figure(240,84)}<rect x="232" y="98" width="40" height="6" rx="2" fill="var(--bronze)" stroke="none"/>${figure(266,84)}</g>
+  <text class="rise" x="57" y="140" style="--d:.4s">Design</text><text class="rise" x="176" y="140" style="--d:.8s">Make in Newark</text><text class="rise" x="294" y="140" style="--d:1.2s">Build</text>`,
+ /* 4 Choose: two doors swing open */
+ `<rect x="56" y="22" width="92" height="114" rx="4" fill="var(--rail)"/>
+  <path d="M84 80h36v46c0 6-4 8-8 8H92c-4 0-8-2-8-8z"/><path d="M80 80h44"/>
+  <circle class="drop" cx="102" cy="40" r="7" fill="var(--bronze)" stroke="none" style="--d:1.4s"/>
+  <text class="rise" x="102" y="14" style="--d:1.2s">Every month</text>
+  <rect x="212" y="22" width="92" height="114" rx="4" fill="var(--rail)"/>
+  <rect class="grow" x="226" y="104" width="34" height="30" fill="var(--oak)" stroke="none" style="--d:1.3s"/><rect class="grow" x="226" y="76" width="34" height="27" fill="var(--oak)" stroke="none" style="--d:1.7s"/><rect class="grow" x="226" y="50" width="34" height="25" fill="var(--oak)" stroke="none" style="--d:2.1s"/>
+  ${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>`<rect class="pop" x="${268+(i%3)*11}" y="${54+Math.floor(i/3)*11}" width="8" height="8" rx="1.5" fill="var(--bronze)" stroke="none" style="--d:${1.4+i*.15}s"/>`).join("")}
+  <text class="rise" x="258" y="14" style="--d:1.2s">12-month build</text>
+  <rect class="swing" x="56" y="22" width="92" height="114" rx="4" fill="var(--oak)" stroke="var(--rail)" style="--d:.5s;transform-origin:left"/>
+  <rect class="swing" x="212" y="22" width="92" height="114" rx="4" fill="var(--oak)" stroke="var(--rail)" style="--d:.7s;transform-origin:right"/>`,
+ /* 5 Commit: handshake, signature with a check, coins into the Project LLC safe */
+ `<rect class="slide" x="26" y="64" width="44" height="20" rx="10" fill="var(--oak)" stroke="none" style="--fx:-30px;--d:0s"/><rect class="slide" x="64" y="64" width="44" height="20" rx="10" fill="var(--bronze)" stroke="none" style="--fx:30px;--d:0s"/>
+  <path class="ln" pathLength="1" d="M128 96c8-26 16-26 20-8s12 16 18-4 12-12 16 6" stroke="var(--surface)" style="--d:.7s"/><path class="ln" pathLength="1" d="M124 110h70" style="--d:.5s"/>
+  <path class="ln" pathLength="1" d="M200 74l8 9 16-20" stroke="var(--bronze)" stroke-width="3" style="--d:1.4s"/>
+  <rect class="ln" pathLength="1" x="250" y="62" width="76" height="70" rx="6" style="--d:.9s"/><circle class="ln" pathLength="1" cx="288" cy="97" r="13" style="--d:1.2s"/><path d="M284 61h8" stroke="var(--rail)" stroke-width="4"/>
+  <circle class="drop" cx="288" cy="24" r="7" fill="var(--bronze)" stroke="none" style="--d:1.8s;--dy:36px"/>
+  <text class="rise" x="67" y="112" style="--d:.5s">Talk it through</text><text class="rise" x="164" y="132" style="--d:1.2s">Sign</text>
+  <text class="rise" x="288" y="146" style="--d:1.5s">Fund the Project LLC</text>`,
+ /* 6 Track: building rises floor by floor, phase rail fills, receipts drop into the ledger */
+ `<path d="M30 124h110"/>
+  ${[0,1,2,3].map(i=>`<rect class="grow" x="48" y="${100-i*22}" width="74" height="21" fill="${i===3?"var(--bronze)":"var(--oak)"}" stroke="none" style="--d:${.3+i*.55}s"/>`).join("")}
+  ${[0,1,2,3,4,5].map(i=>`<rect x="${32+i*18}" y="136" width="15" height="5" rx="2.5" fill="var(--rail-line)" stroke="none"/><rect class="fill" x="${32+i*18}" y="136" width="15" height="5" rx="2.5" fill="var(--bronze)" stroke="none" style="--d:${.3+i*.45}s"/>`).join("")}
+  <path class="ln" pathLength="1" d="M224 70h96v66h-96zM272 70v66M234 90h28M234 104h28M282 90h28M282 104h20" style="--d:.4s"/>
+  <g class="drop" style="--d:1.2s;--dy:40px"><rect x="258" y="14" width="28" height="34" rx="2" fill="var(--surface)" stroke="none"/><path d="M264 24h16M264 32h12" stroke="var(--line)" stroke-width="2.5"/></g>`,
+ /* 7 Refer: tap a friend, a card goes to Francis, a new envelope goes out */
+ `${figure(54,70)}<circle class="ping" cx="54" cy="66" r="22" fill="none" stroke="var(--bronze)" style="--d:.3s"/>
+  ${figure(180,70,"var(--bronze)")}<text class="rise" x="180" y="126" style="--d:.2s">Francis</text>
+  <g class="fly" style="--fx:58px;--d:.8s"><rect x="76" y="56" width="30" height="20" rx="3" fill="var(--surface)" stroke="none"/><path d="M82 63h18M82 69h12" stroke="var(--line)" stroke-width="2"/></g>
+  <g class="fly" style="--fx:54px;--d:2.2s"><rect x="206" y="58" width="34" height="22" rx="2" fill="var(--rail)"/><path d="M206 58l17 12 17-12" /></g>
+  <g class="rise" style="--d:3s">${figure(318,70)}</g><text class="rise" x="318" y="126" style="--d:3.1s">New invite</text>`,
+ /* 8 End card */
+ `<path class="ln" pathLength="1" d="M128 58c18-12 36 12 52 0s36-12 52 0" stroke="var(--oak)" stroke-width="3"/><path class="ln" pathLength="1" d="M128 74c18-12 36 12 52 0s36-12 52 0" stroke="var(--oak)" stroke-width="3" style="--d:.25s"/>
+  <text class="rise logo" x="180" y="112" style="--d:.6s">FatAtelier</text>`];
+const HIW_SCENES=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Blueprints, renderings and the full terms for every opportunity, in one place."],
+  ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
+  ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the project’s own account."],["Watch every phase and every dollar","The building rises, the phase rail fills, and every receipt lands in the ledger."],
+  ["Want to bring someone?","Introduce them, and Francis sends the invite himself."],["Welcome to your portal","Everything you hold with FatAtelier, in one place."]];
+function hiwPlayer(opts){
+  const o=opts||{}, SLIDE=o.slide||6500, scenes=HIW_SCENES; let k=0, timer=0, paused=false;
+  const box=h("div",{class:"hiw"+(o.inline?" inline":"")});
+  const art=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 360 150"); s.setAttribute("role","img"); s.setAttribute("aria-label",scenes[k][0]); s.setAttribute("class","hiw-art"); s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${HIW_ART[k]}</g>`; return s; };
+  const tick=()=>{ clearTimeout(timer); if(paused) return; if(k<scenes.length-1) timer=setTimeout(()=>{ if(!box.isConnected) return; k++; show(); },SLIDE); else if(o.loop) timer=setTimeout(()=>{ if(!box.isConnected) return; k=0; show(); },SLIDE); };
   const show=()=>{ box.replaceChildren(art(),h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{class:"hiw-in",text:scenes[k][0]}),h("p",{class:"muted hiw-in",style:"margin:0;--d:.15s",text:scenes[k][1]}),
-      h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("button",{class:j<k?"past":j===k?"on":"","aria-label":`Scene ${j+1}`,style:`--t:${SLIDE}ms`,onclick:()=>{k=j;show();}},h("i")))));
-    box.classList.toggle("paused",paused); nextB.textContent=k===scenes.length-1?"Enter your portal":"Next"; tick(); };
+      h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("button",{type:"button",class:j<k?"past":j===k?"on":"","aria-label":`Scene ${j+1}`,style:`--t:${SLIDE}ms`,onclick:()=>{k=j;show();}},h("i")))));
+    box.classList.toggle("paused",paused); if(o.onScene) o.onScene(k,scenes.length); tick(); };
   box.addEventListener("mouseenter",()=>{paused=true;box.classList.add("paused");clearTimeout(timer);});
-  box.addEventListener("mouseleave",()=>{paused=false;box.classList.remove("paused");show();});
-  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(k<scenes.length-1){k++;show();} else done(); }},"Next");
-  show();
-  openSheet("How it works",box,[h("button",{class:"btn ghost",onclick:done},"Skip"),nextB]);
+  box.addEventListener("mouseleave",()=>{paused=false;box.classList.remove("paused");tick();});
+  return {el:box,show,next:()=>{ if(k<scenes.length-1){k++;show();} },replay:()=>{k=0;show();},stop:()=>clearTimeout(timer),get k(){return k;},n:scenes.length};
 }
+window.hiwPlayer=hiwPlayer;
+function howItWorks(){
+  const done=()=>{ pl.stop(); closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} };
+  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(pl.k<pl.n-1) pl.next(); else done(); }},"Next");
+  const replayB=h("button",{class:"btn ghost",hidden:true,onclick:()=>pl.replay()},"Replay");
+  const pl=hiwPlayer({onScene:(k,n)=>{ nextB.textContent=k===n-1?"Enter your portal":"Next"; replayB.hidden=k!==n-1; }});
+  pl.show();
+  openSheet("How it works",pl.el,[h("button",{class:"btn ghost",onclick:done},"Skip"),replayB,nextB]);
+}
+
+
+/* ---- signed-out front page: the story and the two ways in, no terms (Rule 506(b): no public offer) ---- */
+window.portalGate=function(g,art,box){
+  g.classList.add("landing"); const keep=g.scrollTop;
+  const toSignIn=()=>{ const el=g.querySelector(".land-signin"); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); const i=el.querySelector("input"); if(i) setTimeout(()=>i.focus({preventScroll:true}),400);} };
+  const mark=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 46 22"); s.setAttribute("aria-hidden","true"); s.innerHTML='<path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/>'; return s; };
+  const way=(cls,tag,title,body,points)=>h("article",{class:"land-way "+cls},h("div",{class:"land-way-art"},cls==="qc"?wayArtQC():wayArtBlend()),
+    h("div",{class:"land-way-t"},h("span",{class:"label",text:tag}),h("h3",{text:title}),h("p",{text:body}),h("ul",null,...points.map(t=>h("li",{text:t})))));
+  const pl=hiwPlayer({inline:true,loop:true,slide:6500});
+  const page=h("div",{class:"land"},
+    h("header",{class:"land-top"},h("div",{class:"land-mark"},mark(),h("b",{text:"FatAtelier"}),h("span",{text:"Investor portal"})),h("button",{class:"btn bronze sm",onclick:toSignIn},"Sign in")),
+    h("section",{class:"land-hero"},
+      h("div",{class:"land-hero-img"},h("img",{src:"login.jpg",alt:"Rendering of The Blend, 686–688 Bergen Street, Newark"})),
+      h("div",{class:"land-hero-t"},h("span",{class:"label",text:"Private investor portal"}),
+        h("h1",{text:"One team designs it, makes it and builds it."}),
+        h("p",{text:"FatAtelier is the architect, the Newark fabrication shop and the builder. Invited investors follow every phase and every dollar here, from the first drawing to the keys."}),
+        h("div",{class:"land-cta"},h("button",{class:"btn bronze",onclick:toSignIn},"Sign in to your portal"),h("a",{class:"btn ghost",href:"#land-ways"},"Two ways to invest"))),
+      h("div",{class:"land-signin"},box)),
+    h("section",{class:"land-ways",id:"land-ways"},h("div",{class:"land-head"},h("span",{class:"label",text:"Two ways to invest"}),h("h2",{text:"Choose how your money works with us"}),
+        h("p",{class:"muted",text:"Both are private offerings for people Francis knows. The terms, the documents and the numbers are shared inside the portal, after you sign in."})),
+      h("div",{class:"land-way-grid"},
+        way("qc","Quick Capital","Lend to the business","A loan to the company behind Xtrim Cabinets and FatAtelier: kitchens, vanities and closets made in the Newark shop.",["Paid every month","Short, renewable terms","Your money back at the end of a term"]),
+        way("blend","Property development","Fund The Blend","A loan to the project’s own LLC for three homes at 686–688 Bergen Street, Newark, designed, made and built by FatAtelier.",["Repaid at sale or refinance","Follow the build phase by phase","Every draw and receipt in the ledger"]))),
+    h("section",{class:"land-how"},h("div",{class:"land-head"},h("span",{class:"label",text:"How it works"}),h("h2",{text:"From a personal invite to watching every dollar"})),pl.el),
+    h("footer",{class:"land-foot"},h("p",{text:"Private offerings under SEC Rule 506(b), made only to people FatAtelier knows personally. Nothing on this page is an offer to sell or a solicitation of an offer to buy securities."})));
+  g.replaceChildren(page); pl.show(); g.scrollTop=keep;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target);} }),{threshold:.15});
+  page.querySelectorAll(".land-ways,.land-how,.land-way").forEach(el=>{ el.classList.add("reveal"); io.observe(el); });
+};
+function wayArtQC(){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 320 150"); s.setAttribute("aria-hidden","true");
+  s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 128h272"/><path d="M40 128V62h110v66M150 62h120v66"/><path d="M40 84h110M62 62v22M84 62v22M106 62v22M128 62v22"/><rect x="166" y="76" width="44" height="52"/><rect x="216" y="76" width="44" height="52"/><path d="M40 46l55-24 55 24"/></g>
+  <g fill="var(--bronze)"><circle class="coin" cx="250" cy="34" r="10"/><circle class="coin" cx="272" cy="34" r="10" style="animation-delay:.5s"/><circle class="coin" cx="294" cy="34" r="10" style="animation-delay:1s"/></g>`; return s; }
+function wayArtBlend(){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 320 150"); s.setAttribute("aria-hidden","true");
+  s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 128h272"/>
+  ${[0,1,2].map(i=>`<g class="home" style="animation-delay:${i*.35}s"><rect x="${58+i*72}" y="40" width="60" height="88" fill="var(--rail)"/><path d="M${68+i*72} 56h14v16h-14zM${94+i*72} 56h14v16h-14zM${68+i*72} 86h14v16h-14zM${94+i*72} 86h14v42h-14z"/></g>`).join("")}
+  <path d="M58 40h204" stroke="var(--bronze)" stroke-width="5"/></g>`; return s; }
 
 /* ================= wiring into index.html ================= */
 const PORTAL_TABS={

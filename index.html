@@ -1649,7 +1649,7 @@ function showGate(mode,email){
         h("label",{class:"field",for:"g-pass"},"Password",pw), show, btn, err);
       box=h("div",{class:"box"},h("h2",{text:"Sign in"}),h("p",{text:"Use the email and password FatAtelier sent you."}),form,
         h("button",{type:"button",class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>showGate("link",em.value)},"Email me a sign-in link instead"),gateHelp());
-      g.replaceChildren(art,h("div",{class:"form-side"},box)); return;
+      if(window.portalGate) portalGate(g,art,box); else g.replaceChildren(art,h("div",{class:"form-side"},box)); return;
     }
     const inp=h("input",{id:"g-email",type:"email",autocomplete:"email",placeholder:"you@example.com",value:email||""});
     const err=h("div",{class:"err"});
@@ -1671,6 +1671,7 @@ function showGate(mode,email){
       h("label",{class:"field",for:"g-email"},"Email address",inp), btn, err);
     box=h("div",{class:"box"},h("h2",{text:"Email me a link"}),h("p",{text:"Enter the email FatAtelier added to the investor list and we’ll email you a link that signs you in."}),form,
       h("button",{type:"button",class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>showGate("login",inp.value)},"Sign in with a password instead"),gateHelp());
+    if(window.portalGate){ portalGate(g,art,box); return; }
   }
   g.replaceChildren(art,h("div",{class:"form-side"},box));
 }

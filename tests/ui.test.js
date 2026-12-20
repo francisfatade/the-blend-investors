@@ -24,7 +24,7 @@ async function open(browser, as, opts = {}) {
   page.on("pageerror", (e) => errors.push(as + ": " + e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(as + " console: " + m.text()); });
   await page.goto("https://portal.test/?as=" + as);
-  await page.waitForSelector("#main > *");
+  await page.waitForSelector(as === "out" ? "#gate .land" : "#main > *");
   return { ctx, page };
 }
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + ".png"), fullPage: true });
@@ -159,15 +159,33 @@ const text = (page) => page.locator("#main").innerText();
   check("Sample ends Active with earnings", /Step 6 of 6/.test(await text(page)) && /Earned to date/.test(await text(page)));
   await page.locator(".previewbar button").click(); await page.waitForTimeout(200);
   await page.getByRole("button", { name: "Play “How it works”" }).click(); await page.waitForTimeout(1800);
-  check("How it works plays an animated scene", await page.locator(".sheet svg.hiw-art").count() === 1 && /1 of 7/.test(await page.locator(".sheet").innerText()));
+  check("How it works plays an animated scene", await page.locator(".sheet svg.hiw-art").count() === 1 && /1 of 8/.test(await page.locator(".sheet").innerText()));
   await page.locator(".sheet").screenshot({ path: path.join(OUT, "13-how-it-works-1.png") });
-  await page.mouse.move(5, 5); await page.waitForTimeout(6000);
-  check("How it works advances on its own", /2 of 7/.test(await page.locator(".sheet").innerText()));
+  await page.mouse.move(5, 5); await page.waitForTimeout(7000);
+  check("How it works advances on its own", /2 of 8/.test(await page.locator(".sheet").innerText()));
   await page.waitForTimeout(1600); await page.locator(".sheet").screenshot({ path: path.join(OUT, "14-how-it-works-2.png") });
   await page.getByRole("button", { name: "Next" }).click(); await page.waitForTimeout(1800);
   await page.locator(".sheet").screenshot({ path: path.join(OUT, "15-how-it-works-3.png") });
   await page.keyboard.press("Escape");
   await shot(page, "16-owner-home");
+  await ctx.close();
+
+  // ---------- Signed out: the front page ----------
+  ({ ctx, page } = await open(browser, "out"));
+  t = await page.locator("#gate").innerText();
+  check("Signed-out page tells the story", /One team designs it, makes it and builds it/.test(t));
+  check("Signed-out page shows both ways to invest", /Quick Capital/.test(t) && /Fund The Blend/.test(t));
+  check("Signed-out page shows no rates or minimums", !/12%|\$10,000|\$25,000|minimum/i.test(t));
+  check("Signed-out page has the sign-in form", await page.locator("#gate #g-email").count() === 1 && await page.locator("#gate #g-pass").count() === 1);
+  check("Signed-out page plays How it works", await page.locator("#gate svg.hiw-art").count() === 1);
+  await page.waitForTimeout(1600); await shot(page, "17-signed-out-desktop");
+  await page.locator("#gate").evaluate((g) => g.scrollTo(0, 99999)); await page.waitForTimeout(1500);
+  await page.locator("#gate").screenshot({ path: path.join(OUT, "18-signed-out-lower.png") });
+  await ctx.close();
+  ({ ctx, page } = await open(browser, "out", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  await page.waitForTimeout(1400); await page.locator("#gate").screenshot({ path: path.join(OUT, "19-signed-out-phone.png") });
+  await page.getByRole("button", { name: "Email me a sign-in link instead" }).click(); await page.waitForTimeout(200);
+  check("Switching to the email link keeps the front page", await page.locator("#gate .land").count() === 1 && await page.locator("#gate #g-email").count() === 1);
   await ctx.close();
 
   await browser.close();

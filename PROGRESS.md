@@ -10,6 +10,12 @@ Read this first when switching between laptop and office computer. Newest entry 
   walk-through of all six steps, nothing saved) and "Play How it works"; an "Investor view" button on Home; a
   "Back to owner view" bar while previewing. Animations: page entrance, step tracker, raise/phase bars, animated
   "How it works" (seven drawn scenes that play on their own). Fixed a stray "null" on the Funding step.
+- Signed-out front page (PR #2): story hero with The Blend rendering, "Two ways to invest" cards (Quick Capital,
+  The Blend) with NO rates, minimums or returns, the How it works animation playing, sign-in panel, 506(b) note.
+  Rule 506(b) bars a public offer, so terms stay behind sign-in; confirm the wording with the attorney.
+- How it works rebuilt to the design doc storyboard: 8 animated drawn scenes (invite envelope, blueprint + turning
+  cube, design/make/build with CNC and crew, two doors, handshake/sign/safe, building rising + ledger, referral,
+  end card), Replay, Skip; still frames with reduced motion. Cloudinary not needed for this.
 - Found: Joseph's row in `members` is gone (his sign-in account still exists), so he can't open the portal. Not restored
   yet: waiting for Francis to say so.
 
