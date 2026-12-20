@@ -1,0 +1,718 @@
+/* FatAtelier investor portal.
+   Loaded after index.html's main script and reuses its helpers (h, S, icon, usd, usdK, fdate, openSheet, closeSheet,
+   toast, field, empty, render, go, schedule, M, CONTACT, passwordSheet, makePassword). Money math lives in terms.js.
+   Data: Supabase tables inv_offerings, inv_investments, inv_messages, inv_introductions, inv_touches and members. */
+
+const P = { offerings:[], investments:[], messages:[], intros:[], touches:[], totals:{}, loaded:false,
+  opp:null, inv:null, person:null, topic:null, personTab:"timeline", seenTopics:{} };
+S.P = P;
+
+/* ---------- vocabulary ---------- */
+const PHASE_RAIL = ["Permits","Foundation","Frame","Rough-in","Finish","Sale or Refi"];
+const STAGE = { interested:["Interested","warn"], call_done:["Call done","ink"], docs_out:["Docs out","ink"], funding:["Funding","warn"],
+  active:["Active","good"], paid_out:["Paid out","good"], declined:["Declined","bad"], withdrawn:["Withdrawn",""] };
+const STAGE_ORDER = ["interested","call_done","docs_out","funding","active"];
+const BOARD = [["introduced","Introduced"],["invited","Invited"],["interested","Interested"],["call_done","Call done"],["docs_out","Docs out"],["funding","Funding"],["active","Active"]];
+const OPEN_STAGES = ["interested","call_done","docs_out","funding","active"];
+Object.assign(ICONS,{
+  portfolio:'<path d="M4 20V10l8-6 8 6v10z"/><path d="M9 20v-5h6v5"/>',
+  home:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  opps:'<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-6h4v6"/><path d="M9 10h6"/>',
+  messages:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  pipeline:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
+  investors:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
+  followups:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  offerings:'<path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6M8 14h8M8 17h5"/>' });
+const chip = (text,tone)=>h("span",{class:"badge "+(tone||""),text});
+const stageChip = st => chip((STAGE[st]||[st])[0],(STAGE[st]||[])[1]);
+const offById = id => P.offerings.find(o=>o.id===id) || {id,name:id,details:{}};
+const det = o => (o&&o.details)||{};
+const ratePct = r => (Math.round((+r||0)*1000)/10)+"%";
+const termsChip = o => chip(o.kind==="quick_capital" ? "Monthly "+ratePct(o.rate/12) : "Loan "+ratePct(o.rate), "");
+const daysSince = iso => iso ? Math.floor((Date.now()-Date.parse(iso))/864e5) : 0;
+const me = () => (S.me&&S.me.email)||"";
+const firstName = n => (n||"").trim().split(/\s+/)[0]||"";
+const memberName = email => { const m=(S.members||[]).find(x=>x.email===email); return (m&&m.display_name)||email; };
+const isInvestorView = () => !S.isOwner || S.preview;
+
+/* ---------- data ---------- */
+async function pLoad(){
+  const sb=S.sb; if(!sb) return;
+  const q=[sb.from("inv_offerings").select("*").order("sort"), sb.from("inv_investments").select("*").order("created_at"),
+    sb.from("inv_messages").select("*").order("created_at"), sb.from("inv_introductions").select("*").order("created_at",{ascending:false}),
+    sb.rpc("inv_offering_totals")];
+  if(S.isOwner) q.push(sb.from("inv_touches").select("*").order("at",{ascending:false}).limit(2000));
+  const [o,i,m,n,t,tc]=await Promise.all(q);
+  if(o.error){ console.warn("portal load",o.error); }
+  P.offerings=o.data||[]; P.investments=i.data||[]; P.messages=m.data||[]; P.intros=n.data||[];
+  P.totals=Object.fromEntries((t.data||[]).map(x=>[x.offering_id,x])); if(tc) P.touches=tc.data||[];
+  P.loaded=true; schedule();
+}
+async function rpc(name,args,ok){
+  if(S.preview&&S.isOwner){ toast("Preview only. Switch back to Developer to make changes."); return false; }
+  const {error}=await S.sb.rpc(name,args||{});
+  if(error){ toast(friendly(error),"bad"); return false; }
+  if(ok) toast(ok); await pLoad(); return true;
+}
+async function ownerWrite(promise,ok){
+  const {error}=await promise; if(error){ toast(friendly(error),"bad"); return false; }
+  if(ok) toast(ok); await pLoad(); if(S.isOwner) await loadMembers(); return true;
+}
+function friendly(e){ const m=(e&&e.message)||"";
+  if(/minimum/.test(m)) return "That amount is below the minimum for this offering.";
+  if(/not open/.test(m)) return "This offering isn’t taking new interest right now.";
+  if(/past the interest|at this stage/.test(m)) return "This step is already done. Message Francis to change it.";
+  if(/duplicate|23505/.test(m+(e.code||""))) return "That’s already on the list.";
+  return "That didn’t save. Check your connection and try again."; }
+function liveSubscribe(){
+  const ch=S.sb.channel("portal-live");
+  ch.on("postgres_changes",{event:"*",schema:"public",table:"inv_messages"},()=>pLoad());
+  ch.on("postgres_changes",{event:"*",schema:"public",table:"inv_investments"},()=>pLoad());
+  ch.subscribe();
+}
+
+/* ---------- unread ---------- */
+function unreadCount(){
+  if(isInvestorView()) return P.messages.filter(m=>m.email===me()&&m.sender!==me()&&!m.read_at).length;
+  return threads().filter(t=>t.waiting).length;
+}
+function threads(){
+  const map={};
+  for(const m of P.messages){ const k=m.email+"|"+m.topic; (map[k]=map[k]||{email:m.email,topic:m.topic,msgs:[]}).msgs.push(m); }
+  return Object.values(map).map(t=>{ const last=t.msgs[t.msgs.length-1]; return Object.assign(t,{last,waiting:last.sender===t.email}); })
+    .sort((a,b)=>b.last.created_at.localeCompare(a.last.created_at));
+}
+
+/* ---------- reminders: the design doc's follow-up rules ---------- */
+function bizDaysSince(iso){ if(!iso) return 0; let d=new Date(iso), n=0; const now=new Date(); while(d<now){ d.setDate(d.getDate()+1); if(d<=now&&d.getDay()%6) n++; } return n; }
+function reminders(){
+  const out=[], t=today(), add=(o)=>out.push(o);
+  const people=(S.members||[]).filter(m=>m.role!=="owner");
+  for(const m of people) if(m.next_follow_up) add({due:m.next_follow_up, rank:1, kind:"Follow-up", title:m.follow_up_note||"Follow up", who:m.email, go:()=>openPerson(m.email)});
+  for(const th of threads()) if(th.waiting) add({due:bizDaysSince(th.last.created_at)>=1?t:th.last.created_at.slice(0,10), rank:2, kind:"Reply", title:"Reply to "+memberName(th.email)+" about "+topicName(th.topic), who:th.email, go:()=>{P.topic=th.email+"|"+th.topic; go("messages");}});
+  for(const i of P.investments){ const o=offById(i.offering_id), nm=memberName(i.email), age=daysSince(i.stage_at);
+    if(i.stage==="funding"&&i.wire_sent_at) add({due:t, rank:3, kind:"Funding", title:`Confirm ${nm}’s wire for ${o.name} arrived`, who:i.email, go:()=>investmentSheet(i)});
+    else if(i.stage==="funding") add({due:addDays(i.stage_at,3), rank:3, kind:"Funding", title:`Check the wire from ${nm} (${usd(i.amount)}, ${o.name})`, who:i.email, go:()=>investmentSheet(i)});
+    if(i.stage==="docs_out") add({due:addDays(i.stage_at,5), rank:4, kind:"Documents", title:`Check in: ${nm} hasn’t signed ${o.name} papers`, who:i.email, go:()=>openPerson(i.email)});
+    if(i.stage==="interested"){ const called=P.touches.some(x=>x.email===i.email&&x.kind==="call"&&x.at>i.created_at);
+      if(!called) add({due:addDays(i.created_at,2), rank:5, kind:"Call", title:`Call ${nm} about ${o.name} (${usd(i.amount)})`, who:i.email, go:()=>openPerson(i.email)}); }
+    if(i.stage==="active"&&i.funded_at){ const pos=TERMS.position(i,o,t);
+      if(pos.qc&&pos.nextPay) add({due:addDays(pos.nextPay,-10), rank:7, kind:"Payment", title:`Plan ${nm}’s ${usd(pos.monthlyPay)} Quick Capital payment, due ${fdate(pos.nextPay)}`, who:i.email, go:()=>investmentSheet(i)});
+      if(!pos.qc&&pos.maturity) add({due:addDays(pos.maturity,-10), rank:7, kind:"Payment", title:`${nm}’s ${o.name} loan matures ${fdate(pos.maturity)}`, who:i.email, go:()=>investmentSheet(i)}); } }
+  const reqs=(S.draws||[]).filter(d=>d.status==="requested");
+  for(const d of reqs) add({due:addDays(d.requestedAt||t,2), rank:6, kind:"Draw", title:"Nudge investors on a draw waiting for approval", go:()=>go("draws")});
+  for(const n of P.intros) if(n.status==="new") add({due:addDays(n.created_at,2), rank:5, kind:"Introduction", title:`Review ${memberName(n.introduced_by)}’s introduction of ${n.name}`, go:()=>go("pipeline")});
+  for(const m of people){ const base=m.last_seen||m.invited_at; if(daysSince(base)>=30) add({due:t, rank:8, kind:"Check-in", title:`${m.display_name||m.email} hasn’t opened the portal in ${daysSince(base)} days`, who:m.email, go:()=>openPerson(m.email)}); }
+  const mon=t.slice(0,7), posted=(S.updates||[]).some(u=>(u.date||"").slice(0,7)===mon);
+  if(!posted) add({due:mon+"-01", rank:9, kind:"Update", title:+t.slice(8)>5?"Monthly update is overdue":"Write this month’s update", go:()=>go("updates")});
+  for(const o of P.offerings){ const firsts=P.investments.filter(i=>i.offering_id===o.id&&i.funded_at).map(i=>i.funded_at).sort();
+    if(firsts.length&&!det(o).form_d_filed) add({due:addDays(firsts[0],15), rank:3, kind:"Form D", title:`File Form D for ${o.name} (15 days after first money, ${fdate(addDays(firsts[0],15))})`, go:()=>offeringSheet(o)}); }
+  return out.sort((a,b)=>a.due.localeCompare(b.due)||a.rank-b.rank);
+}
+function addDays(iso,n){ const d=new Date(String(iso).slice(0,10)+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+const topicName = t => t==="general"?"general questions":offById(t).name;
+
+/* ---------- shared pieces ---------- */
+function phaseRail(o){
+  const i=Math.max(0,Math.min(PHASE_RAIL.length-1,+det(o).phase||0));
+  return h("div",{class:"prail",role:"img","aria-label":`Phase ${i+1} of ${PHASE_RAIL.length}: ${PHASE_RAIL[i]}`},
+    h("div",{class:"prail-bar"},...PHASE_RAIL.map((p,k)=>h("i",{class:k<i?"done":k===i?"now":""}))),
+    h("div",{class:"prail-lbl"},...PHASE_RAIL.map((p,k)=>h("span",{class:k===i?"now":"",text:p}))),
+    det(o).next?h("div",{class:"small muted",text:"Next: "+det(o).next+(det(o).next_date?" · "+fdate(det(o).next_date):"")}):null);
+}
+function termRail(inv,o){
+  const months=+(inv&&inv.terms&&inv.terms.term_months)||o.term_months||6; const pos=TERMS.position(inv,o,today());
+  const done=inv&&inv.funded_at?Math.min(months,Math.max(0,pos.monthNo-1)):0;
+  return h("div",{class:"prail"},h("div",{class:"prail-bar"},...Array.from({length:months},(_,k)=>h("i",{class:k<done?"done":k===done&&inv&&inv.funded_at?"now":""}))),
+    h("div",{class:"small muted",text:inv&&inv.funded_at?`Month ${Math.min(months,done+1)} of ${months} · next payment ${fdate(pos.nextPay)}`:`${months}-month term, renews every ${months} months`}));
+}
+function art(o,cls){
+  if(o.kind==="property") return h("div",{class:"art "+(cls||"")},h("img",{src:M("img/front.jpg"),alt:"Rendering of "+o.name,loading:"lazy"}));
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 400 240"); s.setAttribute("aria-hidden","true"); s.setAttribute("class","qcart");
+  s.innerHTML=`<rect width="400" height="240" fill="var(--rail)"/>
+  <g fill="none" stroke="var(--oak)" stroke-width="1.6">
+  <path d="M40 200h320M60 200V96h140v104M200 96h140v104"/>
+  <path d="M60 128h140M84 96v32M112 96v32M140 96v32M168 96v32"/>
+  <rect x="216" y="112" width="52" height="88"/><rect x="276" y="112" width="52" height="88"/>
+  <path d="M262 156h-4M282 156h4"/><path d="M60 72l70-34 70 34"/></g>
+  <g fill="var(--bronze)"><circle cx="330" cy="56" r="16"/><circle cx="352" cy="74" r="12" opacity=".75"/><circle cx="314" cy="80" r="9" opacity=".55"/></g>
+  <text x="40" y="226" fill="var(--rail-muted)" font-family="Work Sans, sans-serif" font-size="12">Kitchens · vanities · closets · made in Newark</text>`;
+  return h("div",{class:"art "+(cls||"")},s);
+}
+const headline = o => o.kind==="quick_capital" ? `$10,000 pays ${usd(TERMS.monthly(10000,o.rate))} every month` : `$10,000 becomes ${usd(TERMS.atTerm(10000,o.rate,o.term_months))} at sale`;
+const howPaid = o => o.kind==="quick_capital" ? "Every month" : "At sale or refi";
+function commitBar(o){
+  const t=P.totals[o.id]||{}; if(!o.show_commitments||!o.raise) return null;
+  const c=+t.committed||0, f=+t.funded||0; if(c+f<=0) return null; const w=v=>Math.min(100,v/o.raise*100)+"%";
+  return h("div",{class:"cbar"},h("div",{class:"raisebar"},h("i",{style:`width:${w(f)};background:var(--good)`}),h("i",{style:`width:${w(Math.max(0,c-f))};background:var(--bronze)`})),
+    h("div",{class:"small muted",text:`${usdK(c+f)} committed of ${usdK(o.raise)}`}));
+}
+const statusChip = o => ({open:chip("Open","good"),closing:chip("Closing","warn"),full:chip("Full",""),closed:chip("Closed",""),draft:chip("Draft, hidden from investors","bad")})[o.status];
+
+/* ================= INVESTOR: PORTFOLIO ================= */
+function vPortfolio(){
+  if(!P.loaded) return noDb();
+  const mine=P.investments.filter(i=>i.email===(S.preview?"":me())&&OPEN_STAGES.concat(["paid_out"]).includes(i.stage));
+  const pos=mine.map(i=>({i,o:offById(i.offering_id),p:TERMS.position(i,offById(i.offering_id),today())}));
+  const sum=f=>pos.reduce((a,x)=>a+f(x),0);
+  const figs=h("div",{class:"figs figs4"},
+    fig("Committed",usdK(sum(x=>x.i.stage==="active"?0:+x.i.amount)),"Not yet funded"),
+    fig("Funded",usdK(sum(x=>+x.i.funded||0)),"Money at work",true),
+    fig("Earned to date",usd(sum(x=>x.p.earned)),"Updates daily"),
+    fig("Paid to you",usd(sum(x=>+x.i.paid_to_date||0)),"So far"));
+  const needs=investorNeeds(mine);
+  const cards=pos.length? h("div",{class:"invcards"},...pos.map(({i,o,p})=>h("button",{class:"invcard",onclick:()=>{P.inv=i.id;go("inv");}},
+      art(o,"sm"),
+      h("div",{class:"ic-body"},
+        h("div",{class:"card-head"},h("h3",{text:o.name}),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
+        o.kind==="property"?phaseRail(o):termRail(i,o),
+        h("div",{class:"kv2"},h("div",null,h("span",{class:"label",text:i.funded?"Your capital":"You plan to invest"}),h("b",{text:usd(i.funded||i.amount)})),
+          h("div",null,h("span",{class:"label",text:"Earned to date"}),h("b",{text:usd(p.earned)})),
+          h("div",null,h("span",{class:"label",text:i.stage==="active"?(p.qc?"Next payment":"Matures"):"Next step"}),h("b",{text:i.stage==="active"?(p.qc?fdate(p.nextPay):fdate(p.maturity)):nextStepText(i)})))))))
+    : empty("No investments yet","Choose one of the two ways to invest. Nothing is owed until you sign the attorney’s papers and send money.",h("button",{class:"btn bronze",onclick:()=>go("opps")},"See the two ways to invest"));
+  const ups=[...(S.updates||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,3);
+  return [figs, needs, h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investments"}),pos.length?h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"Invest more"):null),cards),
+    h("div",{class:"cols c2"},
+      h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Latest updates"}),h("button",{class:"btn ghost sm",onclick:()=>go("updates")},"All updates")),
+        ups.length?h("div",{class:"mfeed"},...ups.map(u=>h("article",null,h("time",{text:fdate(u.date)+" · The Blend"}),h("b",{text:u.title}),h("p",{text:(u.body||"").split("\n")[0]})))):h("p",{class:"muted",text:"Updates from the site and the shop appear here."})),
+      introduceCard())];
+}
+function nextStepText(i){ return ({interested:"A call with Francis",call_done:"Your details",docs_out:"Sign the papers",funding:i.wire_sent_at?"Confirming arrival":"Send the wire"})[i.stage]||"—"; }
+function investorNeeds(mine){
+  const items=[];
+  for(const i of mine){ const o=offById(i.offering_id);
+    if(["interested","call_done","docs_out"].includes(i.stage)&&!det({details:i.details}).legal_name) items.push([`Add your investor details for ${o.name}`,()=>{P.inv=i.id;go("inv");}]);
+    else if(["interested","call_done","docs_out"].includes(i.stage)&&!(i.suitability&&i.suitability.saved_at)) items.push([`Answer the investor questions for ${o.name}`,()=>{P.inv=i.id;go("inv");}]);
+    if(i.stage==="funding"&&i.wire_info&&!i.wire_sent_at) items.push([`Wire details for ${o.name} are ready`,()=>{P.inv=i.id;go("inv");}]); }
+  const un=P.messages.filter(m=>m.email===me()&&m.sender!==me()&&!m.read_at).length;
+  if(un) items.push([`${un} new message${un>1?"s":""} from Francis`,()=>go("messages")]);
+  const dr=(S.draws||[]).filter(d=>d.status==="requested").length;
+  if(dr&&mine.some(i=>i.offering_id==="the-blend"&&i.stage==="active")) items.push([`${dr} draw request${dr>1?"s":""} waiting for your approval`,()=>go("draws")]);
+  if(!items.length) return null;
+  return h("div",{class:"needs"},h("b",{text:"Needs you"}),...items.map(([t,f])=>h("button",{class:"needs-item",onclick:f},h("span",{text:t}),icon("ext"))));
+}
+function introduceCard(){
+  return h("div",{class:"card"},h("h3",{text:"Introduce someone"}),
+    h("p",{class:"muted",style:"margin:0",text:"Know someone who might want to invest? Send Francis their details. They hear nothing from the portal; Francis decides whether to invite them and does it personally."}),
+    h("button",{class:"btn ghost",style:"align-self:flex-start",onclick:introduceSheet},icon("plus"),"Introduce someone"));
+}
+function introduceSheet(){
+  const f={name:h("input",{id:"in-name",autocomplete:"off"}),email:h("input",{id:"in-email",type:"email",autocomplete:"off"}),phone:h("input",{id:"in-phone",type:"tel",autocomplete:"off"}),
+    rel:h("input",{id:"in-rel",placeholder:"For example: college friend, cousin"}),note:h("textarea",{id:"in-note",rows:"3"})};
+  const err=h("div",{class:"err"});
+  const send=h("button",{class:"btn bronze",onclick:async()=>{ if(!f.name.value.trim()){ err.textContent="Add their name."; return; }
+    if(!f.email.value.trim()&&!f.phone.value.trim()){ err.textContent="Add an email or a phone number so Francis can reach them."; return; }
+    send.disabled=true; const ok=await rpc("inv_introduce",{p_name:f.name.value,p_email:f.email.value,p_phone:f.phone.value,p_relation:f.rel.value,p_note:f.note.value});
+    send.disabled=false; if(ok){ closeSheet(); toast("Thanks, Francis has it."); } }},"Send to Francis");
+  openSheet("Introduce someone",h("div",{class:"form"},field("Their name",f.name,null,true),field("Email",f.email),field("Phone",f.phone),field("How you know them",f.rel,null,true),field("A short note",f.note,"Optional",true),
+    h("p",{class:"fine full",text:"There is no reward or commission for introductions."}),h("div",{class:"full"},err)),[h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),send]);
+}
+
+/* ================= INVESTOR: OPPORTUNITIES ================= */
+const COMPARE=[["UK best 1-year fixed bond","5.38%","about £538","Moneyfacts, Dec 10"],["US best 1-year CD","5.00%","about $500","Bankrate"],
+  ["US high-yield savings, no conditions","4.60%","about $460","NerdWallet"],["Nigeria 364-day Treasury bill","17.75% before tax","about 3% after 14.06% inflation, plus naira risk","Nairametrics, allAfrica"]];
+const WHY=[["One firm, no markups","FatAtelier is the architect, the fabricator and the general contractor, so no outside markups sit between your money and the building. Outside general contractors on a new home usually charge 10% to 20% of the construction budget (HomeGuide)."],
+  ["Our own Newark shop","Wall panels, stairs, kitchens, vanities and closets are built at cost in FatAtelier’s 10,000 sq ft shop at 115 Hanford St. You can tour it before you commit."],
+  ["Your money stays in the project","For property, each project has its own LLC and bank account. You wire there, never to the app, and every draw shows photos and receipts before money is released."],
+  ["You see every dollar","Portfolio, build phase, draws, ledger, what’s earned and what’s paid, all in one place, without asking."]];
+function vOpps(){
+  if(!P.loaded) return noDb();
+  const list=P.offerings.filter(o=>S.isOwner&&!S.preview?true:o.status!=="draft");
+  const reviewed=list.some(o=>o.attorney_reviewed);
+  return [h("div",{class:"note-line",text:"Private offering, shared with you personally. Please don’t forward this page or its figures."}),
+    h("section",{class:"choose"},h("h3",{class:"sect",text:"Choose how to invest"}),
+      list.length?h("div",{class:"oppgrid"},...list.map(oppCard)):empty("Nothing open right now","Francis will let you know when the next opportunity opens.")),
+    (reviewed||(S.isOwner&&!S.preview))?whyBand(reviewed):null,
+    compareCard(),
+    h("p",{class:"fine",text:"Property Development starts with The Blend; Diamond Cube comes next. Nothing here is an offer to sell securities. Investments are made only through the signed documents."})];
+}
+function oppCard(o){
+  return h("article",{class:"opp"},art(o),
+    h("div",{class:"opp-body"},
+      h("div",{class:"card-head"},h("span",{class:"label",text:o.kind==="quick_capital"?"Quick Capital · "+o.company:"Property Development · "+o.company}),statusChip(o)),
+      h("h3",{text:o.name}),h("p",{class:"muted",style:"margin:0",text:o.pitch}),
+      h("div",{class:"headline",text:headline(o)}),
+      h("div",{class:"facts4"},kv("Raise",o.raise?usdK(o.raise):"Ongoing"),kv("Minimum",usdK(o.minimum)),kv("How you get paid",howPaid(o)),kv("Term",o.term_months+" months")),
+      commitBar(o),
+      h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>{P.opp=o.id;go("opp");}},"See details")));
+}
+function whyBand(reviewed){
+  return h("section",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Why invest with FatAtelier"}),!reviewed?chip("Only you see this until an offering is marked attorney reviewed","warn"):null),
+    h("div",{class:"whygrid"},...WHY.map(([t,b])=>h("button",{class:"whytile",onclick:()=>openSheet(t,h("p",{style:"margin:0;line-height:1.6",text:b}),[h("button",{class:"btn ghost",onclick:closeSheet},"Close")])},h("b",{text:t}),h("span",{class:"small muted",text:"Read more"})))));
+}
+function compareCard(){
+  const q=P.offerings.find(o=>o.kind==="quick_capital"), b=P.offerings.find(o=>o.id==="the-blend");
+  const rows=COMPARE.concat(q?[["FatAtelier Quick Capital",ratePct(q.rate),`${usd(TERMS.monthly(10000,q.rate)*12)}, paid as ${usd(TERMS.monthly(10000,q.rate))} a month`,"This portal"]]:[])
+    .concat(b?[["The Blend",ratePct(b.rate),usd(TERMS.interest(10000,b.rate,12))+", paid at sale","This portal"]]:[]);
+  return h("div",{class:"card"},h("h3",{text:"What 10,000 earns in a year elsewhere"}),
+    h("div",{class:"tbl"},h("table",{style:"min-width:520px"},h("thead",null,h("tr",null,...["Where","Rate","On 10,000 for a year","Source"].map((x,i)=>h("th",{class:i===1?"n":null,text:x})))),
+      h("tbody",null,...rows.map(r=>h("tr",{class:r[3]==="This portal"?"us":null},h("td",{text:r[0]}),h("td",{class:"n",text:r[1]}),h("td",{text:r[2]}),h("td",{class:"muted",text:r[3]})))))),
+    h("p",{class:"fine",text:"Rates read Dec 8 to 15, 2026. Bank and savings deposits are protected by deposit insurance (FSCS in the UK, FDIC in the US). A loan to FatAtelier is not. That is why it pays more."}));
+}
+
+/* ---------- opportunity detail ---------- */
+function vOpp(){
+  const o=P.offerings.find(x=>x.id===P.opp); if(!o) return vOpps();
+  const d=det(o); const mineInv=P.investments.find(i=>i.offering_id===o.id&&i.email===me()&&OPEN_STAGES.includes(i.stage));
+  const amt=h("input",{id:"calc-amt",inputmode:"numeric",value:(Math.max(o.minimum,o.kind==="quick_capital"?10000:50000)).toLocaleString("en-US"),"aria-label":"Amount to invest"});
+  const out=h("div",{class:"calcout"});
+  const calc=()=>{ const a=Math.max(0,num(amt.value)); const rows=[];
+    if(o.kind==="quick_capital"){ const m=TERMS.monthly(a,o.rate);
+      rows.push(["Paid to you every month",usd(m)],[`Over one ${o.term_months}-month term`,usd(m*o.term_months)],["Over a year, if it renews",usd(m*12)],["Your money back at the end of a term",usd(a)]);
+      out.replaceChildren(table2(rows),h("p",{class:"fine",text:"Sales-share version, if offered: a lower minimum ($75 per $10,000) plus 0.1% of the month’s collected sales, never more than $150 per $10,000 in a month."}));
+    } else { const base=TERMS.atTerm(a,o.rate,o.term_months), slow=TERMS.atTerm(a,o.rate,o.term_months+6);
+      out.replaceChildren(h("div",{class:"tbl"},h("table",{class:"calc"},h("thead",null,h("tr",null,h("th"),h("th",{class:"n",text:`Repaid month ${o.term_months}`}),h("th",{class:"n",text:`Month ${o.term_months+6}`}))),
+        h("tbody",null,h("tr",null,h("td",{text:"Your money back"}),h("td",{class:"n",text:usd(a)}),h("td",{class:"n",text:usd(a)})),
+          h("tr",null,h("td",{text:`Interest, ${ratePct(o.rate)}`}),h("td",{class:"n",text:usd(base-a)}),h("td",{class:"n",text:usd(slow-a)})),
+          h("tr",{class:"total"},h("td",{text:"Paid to you"}),h("td",{class:"n",text:usd(base)}),h("td",{class:"n",text:usd(slow)}))))),
+        d.sensitivity?h("p",{class:"fine",text:d.sensitivity+" Interest keeps counting until the loan is repaid."}):null); } };
+  amt.addEventListener("input",calc); amt.addEventListener("blur",()=>{const a=num(amt.value); if(a) amt.value=a.toLocaleString("en-US");}); setTimeout(calc,0);
+  const sec=(t,...k)=>h("section",{class:"card"},h("h3",{text:t}),...k);
+  const terms=[["What it is",d.what],["Term",d.term],["How it pays",o.pays],["Money back",d.money_back],["Security",d.security],["Where your money goes",d.where]].filter(x=>x[1]);
+  const docs=(o.id==="the-blend"?(S.docs||[]):[]);
+  return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"← All opportunities")),
+    h("div",{class:"opphero"},art(o,"hero"),h("div",{class:"opphero-t"},h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name}),h("p",{class:"muted",style:"margin:0",text:o.pitch}),statusChip(o))),
+    h("div",{class:"figs figs4"},fig("Raise",o.raise?usdK(o.raise):"Ongoing",o.raise?"Total for this offering":"No fixed total"),fig("Minimum",usdK(o.minimum),"Per investor"),
+      fig("Target return",ratePct(o.rate)+" a year",o.kind==="quick_capital"?usd(TERMS.monthly(10000,o.rate))+" a month per $10,000":"Simple interest, paid at sale",true),fig("Term",o.term_months+" months",o.kind==="quick_capital"?"Renews until either side stops":"Repaid at sale or refi")),
+    h("div",{class:"cols hero"},
+      h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},
+        sec("The project",h("p",{style:"margin:0;line-height:1.6",text:d.about||o.pitch}),o.id==="the-blend"?h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>go("design")},"See the drawings and renderings"):null),
+        sec("Plan and timeline",o.kind==="property"?phaseRail(o):termRail(null,o)),
+        sec("Terms",h("dl",{class:"terms"},...terms.flatMap(([k,v])=>[h("dt",{text:k}),h("dd",{text:v})]))),
+        sec("Risks",h("ul",{class:"risks"},...(d.risks||[]).map(r=>h("li",{text:r})))),
+        sec("Documents",docs.length?h("div",{class:"small",text:`${docs.length} project document(s) are in Documents.`}):null,
+          h("p",{class:"muted",style:"margin:0",text:"The attorney-prepared papers (term sheet, subscription agreement and note) appear here and in your Documents before anyone signs."}),
+          o.id==="the-blend"?h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>go("docs")},"Open Documents"):null)),
+      h("div",{class:"rightcol"},
+        h("section",{class:"card raised"},h("h3",{text:"How you get paid"}),h("p",{style:"margin:0",text:o.pays}),h("label",{class:"label",for:"calc-amt"},"Try an amount"),h("div",{class:"amt-in"},h("span",{text:"$"}),amt),out),
+        (o.attorney_reviewed||(S.isOwner&&!S.preview))&&(d.why||[]).length?sec("Why FatAtelier",!o.attorney_reviewed?chip("Hidden from investors until attorney reviewed","warn"):null,h("ul",{class:"why2"},...(d.why||[]).map(r=>h("li",{text:r})))):null,
+        sec("Questions?",h("p",{class:"muted",style:"margin:0",text:"Talk it through with Francis before you decide. Nothing is owed until you sign the papers and send money."}),
+          h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn ghost sm",href:"tel:"+CONTACT.tel},"Call "+CONTACT.phone),h("button",{class:"btn ghost sm",onclick:()=>{P.topic=me()+"|"+o.id;go("messages");}},"Send a message"))))),
+    h("div",{class:"stickybar"},h("div",null,h("b",{text:o.name}),h("span",{class:"small muted",text:headline(o)})),
+      mineInv?h("button",{class:"btn bronze",onclick:()=>{P.inv=mineInv.id;go("inv");}},"See your progress"):
+      o.status==="open"||o.status==="closing"?h("button",{class:"btn bronze",onclick:()=>interestSheet(o)},"I’m interested"):chip("Not taking interest now",""))];
+}
+const table2 = rows => h("div",{class:"ret"},...rows.map(([k,v],i)=>h("div",{class:"row"+(i===rows.length-1?" total":"")},h("span",{text:k}),h("b",{text:v}))));
+function interestSheet(o,existing){
+  const a=h("input",{id:"is-amt",inputmode:"numeric",value:existing?Math.round(existing.amount).toLocaleString("en-US"):Math.max(o.minimum,o.kind==="quick_capital"?10000:50000).toLocaleString("en-US")});
+  const opts=det(o).options||[]; const pref=opts.length?h("select",{id:"is-pref"},...opts.map(x=>h("option",{value:x,text:x}))):null;
+  const qs=h("textarea",{id:"is-q",rows:"3",placeholder:"Anything you’d like Francis to answer on the call"}); if(existing&&existing.questions) qs.value=existing.questions;
+  const err=h("div",{class:"err"}), hint=h("div",{class:"small muted"});
+  const upd=()=>{ const v=num(a.value); hint.textContent=v? (o.kind==="quick_capital"?`${usd(v)} would pay ${usd(TERMS.monthly(v,o.rate))} every month.`:`${usd(v)} would become ${usd(TERMS.atTerm(v,o.rate,o.term_months))} at a ${o.term_months}-month sale.`):""; };
+  a.addEventListener("input",upd); upd();
+  const send=h("button",{class:"btn bronze",onclick:async()=>{ const v=Math.round(num(a.value)); if(v<o.minimum){ err.textContent=`The minimum is ${usd(o.minimum)}.`; return; }
+    send.disabled=true; const ok=await rpc("inv_express_interest",{p_offering:o.id,p_amount:v,p_pref:pref?pref.value:null,p_questions:qs.value||null},"Sent. Francis will call you to talk it through.");
+    send.disabled=false; if(ok){ closeSheet(); const i=P.investments.find(x=>x.offering_id===o.id&&x.email===me()&&OPEN_STAGES.includes(x.stage)); if(i){ P.inv=i.id; go("inv"); } } }},existing?"Update":"Send to Francis");
+  openSheet(existing?"Change your amount":"I’m interested in "+o.name,h("div",{class:"form"},
+    h("p",{class:"muted full",style:"margin:0",text:"This tells Francis you’d like to talk. It isn’t a commitment: nothing is owed until you sign the attorney’s papers and send money."}),
+    h("label",{class:"field full",for:"is-amt"},"How much are you thinking of investing?",h("div",{class:"amt-in"},h("span",{text:"$"}),a),hint),
+    pref?field("Which terms do you prefer?",pref,null,true):null, field("Questions",qs,null,true), h("div",{class:"full"},err)),
+    [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),send]);
+}
+
+/* ================= INVESTOR: INVESTMENT (flow + position) ================= */
+const STEPS=["Interest","Call","Your details","Questions","Documents","Funding"];
+function stepIndex(i){
+  if(i.stage==="active"||i.stage==="paid_out") return 6;
+  if(i.stage==="funding") return 5;
+  const detailsDone=!!(i.details&&i.details.legal_name), suitDone=!!(i.suitability&&i.suitability.saved_at);
+  if(i.stage==="docs_out") return detailsDone&&suitDone?4:!detailsDone?2:3;
+  if(i.stage==="call_done") return !detailsDone?2:!suitDone?3:4;
+  return 1;
+}
+function vInv(){
+  const i=P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
+  const o=offById(i.offering_id), cur=stepIndex(i), pos=TERMS.position(i,o,today());
+  const tracker=h("ol",{class:"steps6"},...STEPS.map((s,k)=>h("li",{class:k<cur?"done":k===cur?"now":""},h("span",{class:"dot6",text:k<cur?"✓":String(k+1)}),h("span",{text:s}))));
+  const panel=h("div",{class:"card"});
+  const head=(t,p)=>[h("h3",{text:t}),p?h("p",{class:"muted",style:"margin:0",text:p}):null];
+  if(cur<=1){ panel.append(...head(cur===0?"Interest":"A call with Francis",`You told Francis you’re interested in ${usd(i.amount)}${i.terms_pref?" ("+i.terms_pref+")":""}. He’ll call you to talk it through and answer your questions.`),
+      i.questions?h("div",{class:"note-line",text:"Your questions: "+i.questions}):null,
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn bronze",href:"tel:"+CONTACT.tel},"Call Francis now"),
+        i.stage==="interested"?h("button",{class:"btn ghost",onclick:()=>interestSheet(o,i)},"Change amount"):null,
+        i.stage==="interested"?h("button",{class:"btn ghost",onclick:async()=>{ if(await rpc("inv_withdraw",{p_id:i.id},"Interest withdrawn")) go("portfolio"); }},"Withdraw"):null),
+      h("p",{class:"fine",text:"You can fill in your details now to save time; it doesn’t commit you to anything."}),
+      h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>detailsSheet(i)},"Fill in my details")); }
+  else if(cur===2){ panel.append(...head("Your investor details","Your legal name, how you’re investing and a tax form. Never type a Social Security number here: it goes on the tax form only."),h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>detailsSheet(i)},"Add my details")); }
+  else if(cur===3){ panel.append(...head("Investor questions","A few questions your investment has to answer under the securities rules. They take two minutes."),h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>suitSheet(i)},"Answer the questions")); }
+  else if(cur===4){ panel.append(...head("Documents",i.stage==="docs_out"?"Francis has sent the attorney’s subscription agreement and note for e-signature. Check your email for the signing link. Signed copies land in your Documents.":"Next, Francis sends the attorney’s papers for you to sign electronically."),
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("button",{class:"btn ghost sm",onclick:()=>detailsSheet(i)},"Review my details"),h("button",{class:"btn ghost sm",onclick:()=>suitSheet(i)},"Review my answers"))); }
+  else if(cur===5){ panel.append(...head("Funding"),
+      i.wire_info?h("div",{class:"wire"},h("span",{class:"label",text:"Wire instructions, confirmed with you by phone"}),h("pre",{text:i.wire_info})):h("div",{class:"note-line",text:"Francis will call you to confirm the wire details. For your safety they are never sent by email."}),
+      h("div",{class:"note-line warn",text:"Before you wire, call Francis on "+CONTACT.phone+" to confirm these details. FatAtelier never changes bank details by email."}),
+      i.wire_sent_at?h("div",{class:"note-line good",text:"You said the wire was sent on "+fdate(i.wire_sent_at)+". Francis will confirm when it arrives; earnings start that day."}):
+        i.wire_info?h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>rpc("inv_wire_sent",{p_id:i.id},"Thanks. Francis will confirm when it arrives.")},"I’ve sent it"):null); }
+  else { panel.append(...head(i.stage==="paid_out"?"Paid out":"Active",i.stage==="paid_out"?"This investment has been repaid in full.":`Funded ${usd(i.funded)} on ${fdate(i.funded_at)}. Earnings started that day.`)); }
+  const position=h("div",{class:"card raised"},h("h3",{text:"Your position"}),
+    h("div",{class:"ret"},
+      h("div",{class:"row"},h("span",{text:i.funded?"Capital funded":"Planned amount"}),h("b",{text:usd(i.funded||i.amount)})),
+      i.funded_at?h("div",{class:"row"},h("span",{text:"Funded on"}),h("b",{text:fdate(i.funded_at)})):null,
+      h("div",{class:"row"},h("span",{text:"Terms"}),h("b",{text:o.kind==="quick_capital"?`${ratePct(pos.rate)} a year, paid monthly`:`${ratePct(pos.rate)} a year, paid at sale`})),
+      h("div",{class:"row"},h("span",{text:"Earned to date"}),h("b",{text:usd(pos.earned)})),
+      h("div",{class:"row"},h("span",{text:"Paid to date"}),h("b",{text:usd(i.paid_to_date)})),
+      i.funded?h("div",{class:"row"},h("span",{text:"Payoff if repaid today"}),h("b",{text:usd(pos.payoffToday)})):null,
+      h("div",{class:"row total"},h("span",{text:pos.qc?`Paid over ${pos.months} months`:"Projected at sale or refi"}),h("b",{text:usd(pos.qc?pos.projected:pos.projectedTotal)}))),
+    h("p",{class:"fine",text:pos.qc?`Assumes ${usd(pos.monthlyPay)} a month for one ${pos.months}-month term. Your money comes back at the end of a term when either side stops.`:`Assumes repayment at month ${pos.months}${pos.maturity?" ("+fdate(pos.maturity)+")":""}. A later sale adds interest until the loan is repaid.`}));
+  return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go(isInvestorView()?"portfolio":"pipeline")},"← Back")),
+    h("div",{class:"card-head"},h("div",null,h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name})),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
+    cur<6?tracker:null,
+    h("div",{class:"cols hero"},h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},panel,
+        h("div",{class:"card"},h("h3",{text:o.kind==="property"?"The build":"The term"}),o.kind==="property"?phaseRail(o):termRail(i,o),
+          o.id==="the-blend"?h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("button",{class:"btn ghost sm",onclick:()=>go("overview")},"Open The Blend room"),h("button",{class:"btn ghost sm",onclick:()=>go("draws")},"Draws"),h("button",{class:"btn ghost sm",onclick:()=>go("ledger")},"Ledger")):null)),
+      h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},position,
+        h("div",{class:"card"},h("h3",{text:"Messages"}),h("p",{class:"muted",style:"margin:0",text:"Questions about this investment go straight to Francis."}),h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>{P.topic=i.email+"|"+o.id;go("messages");}},"Open the thread"))))];
+}
+function detailsSheet(i){
+  const d=Object.assign({entity:"person",country:"US"},i.details||{});
+  const f={legal_name:h("input",{id:"d-name",value:d.legal_name||""}),entity:h("select",{id:"d-ent"},h("option",{value:"person",text:"Myself"}),h("option",{value:"company",text:"A company or trust"})),
+    company:h("input",{id:"d-co",value:d.company||""}),address:h("textarea",{id:"d-addr",rows:"3"}),phone:h("input",{id:"d-phone",type:"tel",value:d.phone||""}),
+    country:h("select",{id:"d-country"},...[["US","United States"],["UK","United Kingdom"],["NG","Nigeria"],["CA","Canada"],["OTHER","Somewhere else"]].map(([v,t])=>h("option",{value:v,text:t}))),
+    file:h("input",{id:"d-file",type:"file",accept:".pdf,.jpg,.jpeg,.png"})};
+  f.entity.value=d.entity; f.country.value=d.country; f.address.value=d.address||"";
+  const form=()=>f.country.value==="US"?"W-9":"W-8BEN";
+  const formHint=h("span",{class:"hint"}); const sync=()=>{ formHint.textContent=`Upload a signed Form ${form()} (${f.country.value==="US"?"for US investors":"for investors outside the US"}). PDF or photo, kept in private storage.`+(i.tax_form_path?" One is already on file; upload again only to replace it.":""); };
+  f.country.addEventListener("change",sync); sync();
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!f.legal_name.value.trim()){ err.textContent="Add your full legal name."; return; }
+    if(f.entity.value==="company"&&!f.company.value.trim()){ err.textContent="Add the company or trust’s name."; return; }
+    if(!f.address.value.trim()){ err.textContent="Add your address."; return; }
+    save.disabled=true; save.textContent="Saving…"; let path=null;
+    const file=f.file.files&&f.file.files[0];
+    if(file){ if(file.size>25*1048576){ err.textContent="That file is over 25 MB."; save.disabled=false; save.textContent="Save"; return; }
+      path=me()+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"-"+file.name.replace(/[^A-Za-z0-9._-]+/g,"-").slice(-60);
+      const {error}=await S.sb.storage.from("investor-files").upload(path,file,{contentType:file.type||"application/octet-stream"});
+      if(error){ err.textContent="The file didn’t upload. Try again."; save.disabled=false; save.textContent="Save"; return; } }
+    const ok=await rpc("inv_save_details",{p_id:i.id,p_details:{legal_name:f.legal_name.value.trim(),entity:f.entity.value,company:f.company.value.trim()||null,address:f.address.value.trim(),phone:f.phone.value.trim()||null,country:f.country.value,tax_form:form()},p_tax_form:path},"Details saved");
+    save.disabled=false; save.textContent="Save"; if(ok) closeSheet(); }},"Save");
+  openSheet("Your investor details",h("div",{class:"form"},field("Full legal name",f.legal_name,"As on your passport or ID",true),field("Investing as",f.entity),field("Company or trust name",f.company,"If investing through one"),
+    field("Address",f.address,null,true),field("Phone",f.phone),field("Where you live for tax",f.country),field("Tax form",f.file,null,true),h("div",{class:"full"},formHint),
+    h("p",{class:"fine full",text:"Never type a Social Security or tax number into the portal. It goes on the tax form only, which only you and Francis can open."}),h("div",{class:"full"},err)),
+    [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
+}
+function suitSheet(i){
+  const a=Object.assign({},i.suitability||{}); const country=(i.details&&i.details.country)||"US";
+  const opts=[["income","My income was over $200,000 (or $300,000 with my spouse) in each of the last two years, and I expect the same this year"],
+    ["networth","My net worth, alone or with my spouse, is over $1,000,000, not counting my home"],["license","I hold a Series 7, 65 or 82 license"],
+    ["entity","I’m investing through a company or trust with over $5,000,000 in assets"],["none","None of these apply to me"]];
+  const boxes=opts.map(([v,t])=>{ const c=h("input",{type:"checkbox",value:v}); if((a.accredited||[]).includes(v)) c.checked=true; return [v,c,h("label",{class:"chk"},c,h("span",{text:t}))]; });
+  const uk=country==="UK"?h("select",{id:"s-uk"},h("option",{value:"",text:"Choose one"}),h("option",{value:"hnw",text:"Certified high net worth: income of at least £100,000 or net assets of at least £250,000"}),h("option",{value:"soph",text:"Self-certified sophisticated investor"}),h("option",{value:"neither",text:"Neither applies"})):null;
+  if(uk) uk.value=a.uk_statement||"";
+  const exp=h("select",{id:"s-exp"},...["Never invested in a private deal","Once or twice","Several times"].map(t=>h("option",{value:t,text:t}))); if(a.experience) exp.value=a.experience;
+  const ack=h("input",{type:"checkbox",id:"s-ack"}); if(a.ack) ack.checked=true;
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ const picked=boxes.filter(b=>b[1].checked).map(b=>b[0]);
+    if(!picked.length){ err.textContent="Tick what applies, or “None of these apply to me”."; return; }
+    if(uk&&!uk.value){ err.textContent="Choose the UK statement that applies to you."; return; }
+    if(!ack.checked){ err.textContent="Tick the box to confirm you understand the risks."; return; }
+    save.disabled=true; const ok=await rpc("inv_save_suitability",{p_id:i.id,p_answers:{accredited:picked,uk_statement:uk?uk.value:null,experience:exp.value,ack:true}},"Answers saved"); save.disabled=false; if(ok) closeSheet(); }},"Save answers");
+  openSheet("Investor questions",h("div",{class:"form"},
+    h("p",{class:"muted full",style:"margin:0",text:"Which of these apply to you? Your answers go only to Francis and his attorney, who confirm the final wording."}),
+    h("div",{class:"full chks"},...boxes.map(b=>b[2])),
+    uk?field("UK investor statement",uk,"UK rules require one of these statements before an offer is made to you.",true):null,
+    field("Have you invested in a private company or project before?",exp,null,true),
+    h("label",{class:"chk full"},ack,h("span",{text:"I understand this is not a bank deposit, it is not insured, and I could lose some or all of the money I invest."})),
+    h("div",{class:"full"},err)),[h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
+}
+
+/* ================= MESSAGES (both sides) ================= */
+function vMessages(){
+  if(!P.loaded) return noDb();
+  const investor=isInvestorView();
+  let list;
+  if(investor){ const topics=["general"].concat(P.offerings.map(o=>o.id));
+    list=topics.map(t=>{ const msgs=P.messages.filter(m=>m.email===me()&&m.topic===t); return {email:me(),topic:t,msgs,last:msgs[msgs.length-1],unread:msgs.filter(m=>m.sender!==me()&&!m.read_at).length}; }); }
+  else list=threads().map(t=>Object.assign(t,{unread:t.waiting?1:0}));
+  if(!P.topic||!list.some(t=>t.email+"|"+t.topic===P.topic)) P.topic=list[0]?list[0].email+"|"+list[0].topic:null;
+  const side=h("div",{class:"threads"},...(list.length?list:[]).map(t=>h("button",{class:"thread","aria-pressed":String(P.topic===t.email+"|"+t.topic),onclick:()=>{P.topic=t.email+"|"+t.topic;render();}},
+      h("b",{text:investor?(t.topic==="general"?"General":offById(t.topic).name):memberName(t.email)}),
+      h("span",{class:"small muted",text:investor?(t.last?t.last.body.slice(0,60):"No messages yet"):topicName(t.topic)+" · "+fdate(t.last.created_at)}),
+      t.unread?h("span",{class:"ct",text:investor?t.unread:"Reply"}):null)),
+    !investor?h("button",{class:"btn ghost sm",onclick:newThreadSheet},icon("plus"),"New message"):null);
+  const cur=list.find(t=>t.email+"|"+t.topic===P.topic);
+  if(!cur) return h("div",{class:"card"},empty("No messages yet","When an investor writes, the thread appears here."),!investor?h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:newThreadSheet},"Write to an investor"):null);
+  if(investor&&cur.unread&&!S.preview&&!P.seenTopics[cur.topic]){ P.seenTopics[cur.topic]=1; S.sb.rpc("inv_mark_read",{p_topic:cur.topic}).then(()=>pLoad()); }
+  const box=h("textarea",{id:"msg-body",rows:"3",placeholder:investor?"Write to Francis":"Reply to "+memberName(cur.email)});
+  const send=h("button",{class:"btn bronze",onclick:async()=>{ const b=box.value.trim(); if(!b) return;
+    if(S.preview&&S.isOwner){ toast("Preview only."); return; }
+    send.disabled=true; const {error}=await S.sb.from("inv_messages").insert({email:cur.email,topic:cur.topic,sender:me(),body:b}); send.disabled=false;
+    if(error){ toast(friendly(error),"bad"); return; } box.value=""; await pLoad(); }},"Send");
+  const conv=h("div",{class:"conv"},...(cur.msgs||[]).map(m=>h("div",{class:"bubble"+(m.sender===me()?" mine":"")},h("p",{text:m.body}),h("time",{text:(m.sender===me()?"You":m.sender===cur.email?memberName(m.email):"Francis")+" · "+new Date(m.created_at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}))),
+    !(cur.msgs||[]).length?h("p",{class:"muted",text:investor?"Ask anything. Francis usually replies within a business day.":"No messages in this thread yet."}):null);
+  setTimeout(()=>{ conv.scrollTop=conv.scrollHeight; },0);
+  return h("div",{class:"msgs"},side,h("div",{class:"card msgcard"},h("div",{class:"card-head"},h("h3",{text:investor?(cur.topic==="general"?"General":offById(cur.topic).name):memberName(cur.email)}),h("span",{class:"label",text:investor?"With Francis":topicName(cur.topic)})),conv,h("div",{class:"composer"},box,send)));
+}
+function newThreadSheet(){
+  const who=h("select",{id:"nt-who"},...(S.members||[]).filter(m=>m.role!=="owner").map(m=>h("option",{value:m.email,text:(m.display_name||m.email)})));
+  const topic=h("select",{id:"nt-topic"},h("option",{value:"general",text:"General"}),...P.offerings.map(o=>h("option",{value:o.id,text:o.name})));
+  const body=h("textarea",{id:"nt-body",rows:"4"});
+  const send=h("button",{class:"btn bronze",onclick:async()=>{ if(!body.value.trim()) return; const ok=await ownerWrite(S.sb.from("inv_messages").insert({email:who.value,topic:topic.value,sender:me(),body:body.value.trim()}),"Sent");
+    if(ok){ P.topic=who.value+"|"+topic.value; closeSheet(); go("messages"); } }},"Send");
+  openSheet("New message",h("div",{class:"form"},field("To",who),field("About",topic),field("Message",body,"They see it next time they open the portal. No email is sent.",true)),[h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),send]);
+}
+
+/* ================= OWNER: OVERVIEW ================= */
+function vHome(){
+  if(!P.loaded) return noDb();
+  const t=today(); const act=P.investments.filter(i=>i.stage==="active");
+  const target=P.offerings.filter(o=>o.status!=="closed"&&o.raise).reduce((a,o)=>a+(+o.raise),0);
+  const raised=P.investments.filter(i=>["docs_out","funding","active"].includes(i.stage)).reduce((a,i)=>a+(+i.funded||+i.amount),0);
+  const atWork=act.reduce((a,i)=>a+(+i.funded||0),0);
+  const owed=act.reduce((a,i)=>a+TERMS.position(i,offById(i.offering_id),t).owed,0);
+  const pays=act.map(i=>({i,p:TERMS.position(i,offById(i.offering_id),t)})).filter(x=>x.p.qc&&x.p.nextPay).sort((a,b)=>a.p.nextPay.localeCompare(b.p.nextPay));
+  const next=pays[0];
+  const rem=reminders(); const due=rem.filter(r=>r.due<=t);
+  const figs=h("div",{class:"figs figs4"},fig("Raised against target",usdK(raised),target?"of "+usdK(target)+" in open offerings":"Signed, funding or funded"),
+    fig("Capital at work",usdK(atWork),act.length+" active investment(s)",true),fig("Owed to investors today",usd(owed),"Earned, not yet paid"),
+    fig("Next payment due",next?usd(next.p.monthlyPay):"—",next?fdate(next.p.nextPay)+" · "+memberName(next.i.email):"No monthly payments yet"));
+  const needs=h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Needs you"}),h("button",{class:"btn ghost sm",onclick:()=>go("followups")},"All follow-ups")),
+    due.length?h("div",{class:"todo"},...due.slice(0,12).map(reminderRow)):h("p",{class:"muted",style:"margin:0",text:"Nothing waiting on you today."}));
+  const offers=h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Offerings"}),h("button",{class:"btn ghost sm",onclick:()=>go("offerings")},"Edit offerings")),
+    h("div",{class:"tbl"},h("table",{style:"min-width:600px"},h("thead",null,h("tr",null,...["Offering","Status","Raise","Interested","Signed or funded","Investors"].map((x,k)=>h("th",{class:k>=2?"n":null,text:x})))),
+      h("tbody",null,...P.offerings.map(o=>{ const inv=P.investments.filter(i=>i.offering_id===o.id);
+        const s=st=>inv.filter(i=>st.includes(i.stage)).reduce((a,i)=>a+(+i.funded||+i.amount),0);
+        return h("tr",null,h("td",{text:o.name}),h("td",null,statusChip(o)),h("td",{class:"n",text:o.raise?usd(o.raise):"Ongoing"}),h("td",{class:"n",text:usd(s(["interested","call_done"]))}),h("td",{class:"n",text:usd(s(["docs_out","funding","active"]))}),h("td",{class:"n",text:String(new Set(inv.filter(i=>OPEN_STAGES.includes(i.stage)).map(i=>i.email)).size)})); })))));
+  return [figs,h("div",{class:"cols hero"},needs,h("div",{class:"card"},h("h3",{text:"Pipeline at a glance"}),h("div",{class:"mini-board"},...BOARD.map(([k,l])=>h("button",{onclick:()=>go("pipeline")},h("b",{text:String(boardCards(k).length)}),h("span",{text:l})))))),offers];
+}
+function reminderRow(r){ const late=r.due<today();
+  return h("button",{class:"todo-row",onclick:r.go},h("span",{class:"badge "+(late?"warn":""),text:r.kind}),h("span",{class:"todo-t",text:r.title}),h("span",{class:"small muted",text:r.due<=today()?(late?"Since "+fdate(r.due):"Today"):fdate(r.due)})); }
+function vFollowups(){
+  const rem=reminders(), t=today();
+  const rules=[["Interest sent, no call logged","Call them","2 days later"],["Documents out, not signed","Check in","5 days later"],["Signed, money not received","Check the wire","3 days later"],
+    ["Investor message not answered","Reply","1 business day"],["Investor hasn’t opened the portal","Personal check-in","30 days"],["Draw waiting on investor approval","Nudge","2 days"],
+    ["Monthly update","Write it","On the 1st, overdue after the 5th"],["Interest payment due under the terms","Plan the payment","10 days before"],["First money received in an offering","Form D filing","Due 15 days after"],
+    ["Introduction waiting on you","Review it","2 days"],["Follow-up date you set on a person","Your note","That day"]];
+  return [h("div",{class:"card"},h("h3",{text:"Due now"}),rem.filter(r=>r.due<=t).length?h("div",{class:"todo"},...rem.filter(r=>r.due<=t).map(reminderRow)):h("p",{class:"muted",style:"margin:0",text:"You’re up to date."})),
+    h("div",{class:"card"},h("h3",{text:"Coming up"}),rem.filter(r=>r.due>t).length?h("div",{class:"todo"},...rem.filter(r=>r.due>t).slice(0,30).map(reminderRow)):h("p",{class:"muted",style:"margin:0",text:"Nothing scheduled."})),
+    h("div",{class:"card"},h("h3",{text:"The rules"}),h("p",{class:"muted",style:"margin:0",text:"Reminders go to you only. Nothing goes to an investor until you send it."}),
+      h("div",{class:"tbl"},h("table",null,h("thead",null,h("tr",null,h("th",{text:"What happened"}),h("th",{text:"Reminder to you"}),h("th",{text:"When"}))),h("tbody",null,...rules.map(r=>h("tr",null,...r.map(x=>h("td",{text:x}))))))))];
+}
+
+/* ================= OWNER: PIPELINE ================= */
+function boardCards(col){
+  if(col==="introduced") return P.intros.filter(n=>n.status==="new"||n.status==="hold").map(n=>({kind:"intro",n,since:n.created_at}));
+  if(col==="invited"){ const withInv=new Set(P.investments.filter(i=>OPEN_STAGES.includes(i.stage)).map(i=>i.email));
+    return (S.members||[]).filter(m=>m.role!=="owner"&&!withInv.has(m.email)).map(m=>({kind:"member",m,since:m.invited_at})); }
+  return P.investments.filter(i=>i.stage===col).map(i=>({kind:"inv",i,since:i.stage_at}));
+}
+function vPipeline(){
+  if(!P.loaded) return noDb();
+  const cols=BOARD.map(([k,l])=>{ const cards=boardCards(k);
+    const col=h("section",{class:"bcol","data-col":k,ondragover:e=>{ if(STAGE_ORDER.includes(k)){ e.preventDefault(); col.classList.add("over"); } },ondragleave:()=>col.classList.remove("over"),
+      ondrop:async e=>{ e.preventDefault(); col.classList.remove("over"); const id=e.dataTransfer.getData("text/plain"); const i=P.investments.find(x=>x.id===id); if(i&&i.stage!==k) await moveStage(i,k); }},
+      h("header",null,h("b",{text:l}),h("span",{class:"ct",text:String(cards.length)})),
+      ...cards.map(boardCard), !cards.length?h("p",{class:"small muted",style:"margin:4px 2px",text:k==="introduced"?"Introductions from investors land here.":"—"}):null);
+    return col; });
+  return [h("p",{class:"muted",style:"margin:0",text:"Drag a card to move it, or use its menu. Every move is logged on the person’s timeline. Cards turn amber after 7 days in a column and red after 14."}),h("div",{class:"board"},...cols)];
+}
+function boardCard(c){
+  const age=daysSince(c.since), tone=age>=14?"red":age>=7?"amber":"";
+  if(c.kind==="intro") return h("div",{class:"bcard "+tone},h("b",{text:c.n.name}),h("span",{class:"small muted",text:"From "+memberName(c.n.introduced_by)+(c.n.relation?" · "+c.n.relation:"")}),
+    c.n.note?h("span",{class:"small",text:c.n.note}):null, h("span",{class:"small muted",text:[c.n.email,c.n.phone].filter(Boolean).join(" · ")}),
+    c.n.status==="hold"?chip("On hold",""):null,
+    h("div",{class:"bact"},h("button",{class:"btn bronze sm",onclick:()=>inviteFromIntro(c.n)},"Invite"),h("button",{class:"btn ghost sm",onclick:()=>decideIntro(c.n,"hold")},"Hold"),h("button",{class:"btn ghost sm",onclick:()=>decideIntro(c.n,"declined")},"Decline")));
+  if(c.kind==="member") return h("button",{class:"bcard "+tone,onclick:()=>openPerson(c.m.email)},h("b",{text:c.m.display_name||c.m.email}),h("span",{class:"small muted",text:"Invited "+age+" day(s) ago"+(c.m.last_seen?" · seen "+fdate(c.m.last_seen):" · not signed in yet")}));
+  const i=c.i, o=offById(i.offering_id);
+  const sel=h("select",{class:"pick","aria-label":"Move to",onclick:e=>e.stopPropagation(),onchange:async e=>{ await moveStage(i,e.target.value); }},
+    ...["interested","call_done","docs_out","funding","active","declined"].map(s=>h("option",{value:s,text:"Move to: "+STAGE[s][0],selected:s===i.stage||null})));
+  return h("div",{class:"bcard "+tone,draggable:"true",ondragstart:e=>e.dataTransfer.setData("text/plain",i.id)},
+    h("button",{class:"blink",onclick:()=>investmentSheet(i)},h("b",{text:memberName(i.email)}),h("span",{class:"small",text:usd(i.funded||i.amount)+" · "+o.name}),h("span",{class:"small muted",text:age+" day(s) here"+(i.wire_sent_at&&i.stage==="funding"?" · says wire sent":"")})),sel);
+}
+async function moveStage(i,stage){
+  if(stage==="active"){ investmentSheet(i,true); render(); return; }
+  if(stage==="funding"&&!i.wire_info){ investmentSheet(i,false,true); render(); return; }
+  await ownerWrite(S.sb.from("inv_investments").update({stage}).eq("id",i.id),`${memberName(i.email)} moved to ${STAGE[stage][0]}`);
+}
+async function decideIntro(n,status){ await ownerWrite(S.sb.from("inv_introductions").update({status,decided_at:new Date().toISOString()}).eq("id",n.id),status==="hold"?"On hold":"Declined"); }
+async function inviteFromIntro(n){
+  if(!n.email){ toast("Add an email for them first: call "+(n.phone||"them")+" and ask.","bad"); return; }
+  const {error}=await S.sb.from("members").insert({email:n.email,role:"investor",display_name:n.name,phone:n.phone,introduced_by:n.introduced_by});
+  if(error&&error.code!=="23505"){ toast(friendly(error),"bad"); return; }
+  await S.sb.from("inv_introductions").update({status:"invited",decided_at:new Date().toISOString()}).eq("id",n.id);
+  await S.sb.from("inv_touches").insert({email:n.email,kind:"event",body:"Invited after an introduction from "+memberName(n.introduced_by),by:me()});
+  await loadMembers(); await pLoad(); passwordSheet({email:n.email,display_name:n.name});
+}
+
+/* ---------- owner: one investment ---------- */
+function investmentSheet(i,activate,needWire){
+  const o=offById(i.offering_id);
+  const f={stage:h("select",{id:"is-stage"},...Object.keys(STAGE).map(s=>h("option",{value:s,text:STAGE[s][0]}))),amount:h("input",{id:"is-amount",inputmode:"numeric",value:Math.round(i.amount).toLocaleString("en-US")}),
+    funded:h("input",{id:"is-funded",inputmode:"numeric",value:Math.round(i.funded||i.amount).toLocaleString("en-US")}),funded_at:h("input",{id:"is-fat",type:"date",value:i.funded_at||today()}),
+    wire:h("textarea",{id:"is-wire",rows:"4",placeholder:"Bank, account name, routing and account number. Read them to the investor on a call first."}),paid:h("input",{id:"is-paid",inputmode:"numeric",value:Math.round(i.paid_to_date||0).toLocaleString("en-US")})};
+  f.stage.value=activate?"active":needWire?"funding":i.stage; f.wire.value=i.wire_info||"";
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ const st=f.stage.value; const patch={stage:st,amount:num(f.amount.value)||i.amount,paid_to_date:num(f.paid.value),wire_info:f.wire.value.trim()||null};
+    if(st==="funding"&&!patch.wire_info){ err.textContent="Add the wire instructions you confirmed by phone."; return; }
+    if(st==="active"){ patch.funded=num(f.funded.value); patch.funded_at=f.funded_at.value; if(!patch.funded||!patch.funded_at){ err.textContent="Enter the amount received and the date it arrived."; return; }
+      if(!i.terms) patch.terms={kind:o.kind,rate:o.rate,term_months:o.term_months,pays:o.pays,frozen_at:today()}; }
+    if(await ownerWrite(S.sb.from("inv_investments").update(patch).eq("id",i.id),"Saved")){
+      if(st==="active"&&i.stage!=="active") await S.sb.from("inv_touches").insert({email:i.email,kind:"event",body:`Funding of ${usd(patch.funded)} confirmed for ${o.name}`,by:me()});
+      closeSheet(); } }},"Save");
+  const d=i.details||{}, s=i.suitability||{};
+  const tax=i.tax_form_path?h("button",{class:"btn ghost sm",onclick:async()=>{ const {data,error}=await S.sb.storage.from("investor-files").createSignedUrl(i.tax_form_path,600); if(error) toast("Couldn’t open the file.","bad"); else window.open(data.signedUrl,"_blank"); }},"Open tax form ("+(d.tax_form||"file")+")"):h("span",{class:"small muted",text:"No tax form uploaded yet"});
+  openSheet(memberName(i.email)+" · "+o.name,h("div",{class:"form"},
+    field("Stage",f.stage),field("Amount (committed)",f.amount),
+    field("Amount received",f.funded,"When it arrives"),field("Date it arrived",f.funded_at,"Earnings start this day"),
+    field("Wire instructions",f.wire,"Shown to this investor only at the Funding step. Confirm them by phone first; never email bank details.",true),
+    field("Paid to date",f.paid,"Interest or capital paid out so far"),
+    h("div",{class:"full detailbox"},h("b",{text:"Investor details"}),h("span",{class:"small",text:d.legal_name?[d.legal_name,d.entity==="company"?d.company:null,d.address,d.country].filter(Boolean).join(" · "):"Not filled in yet"}),
+      h("b",{text:"Questions"}),h("span",{class:"small",text:s.saved_at?("Accredited: "+((s.accredited||[]).join(", ")||"—")+(s.uk_statement?" · UK: "+s.uk_statement:"")+" · "+(s.experience||"")):"Not answered yet"}),
+      i.questions?h("span",{class:"small",text:"Their questions: "+i.questions}):null,tax),
+    h("div",{class:"full"},err)),[h("button",{class:"btn ghost",onclick:()=>{closeSheet();openPerson(i.email);}},"Open their record"),save]);
+}
+
+/* ================= OWNER: INVESTORS ================= */
+function vInvestors(){
+  if(!P.loaded) return noDb();
+  const rows=(S.members||[]).filter(m=>m.role!=="owner");
+  const summ=e=>{ const inv=P.investments.filter(i=>i.email===e&&OPEN_STAGES.includes(i.stage)); return inv.length?inv.map(i=>offById(i.offering_id).name+" "+STAGE[i.stage][0].toLowerCase()).join(", "):"Invited"; };
+  return [h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investors"}),h("span",{class:"label",text:rows.length+" people"})),
+      rows.length?h("div",{class:"tbl"},h("table",{style:"min-width:640px"},h("thead",null,h("tr",null,...["Name","Where they are","Last seen","Next follow-up",""].map(x=>h("th",{text:x})))),
+        h("tbody",null,...rows.map(m=>h("tr",null,h("td",null,h("b",{text:m.display_name||"—"}),h("div",{class:"small muted",text:m.email})),h("td",{text:summ(m.email)}),
+          h("td",{class:"muted",text:m.last_seen?fdate(m.last_seen):"Never"}),h("td",{text:m.next_follow_up?fdate(m.next_follow_up):"—"}),h("td",null,h("button",{class:"btn sm",onclick:()=>openPerson(m.email)},"Open"))))))):empty("No investors yet","Add the first person below."),
+    ),membersCard()];
+}
+function openPerson(email){ P.person=email; P.personTab="timeline"; go("person"); }
+function vPerson(){
+  const m=(S.members||[]).find(x=>x.email===P.person); if(!m) return vInvestors();
+  const inv=P.investments.filter(i=>i.email===m.email);
+  const tabs=[["timeline","Timeline"],["investments","Investments"],["documents","Documents"],["messages","Messages"]];
+  const tl=P.touches.filter(t=>t.email===m.email).map(t=>({at:t.at,kind:t.kind,body:t.body,by:t.by}))
+    .concat(P.messages.filter(x=>x.email===m.email).map(x=>({at:x.created_at,kind:"message",body:(x.sender===m.email?"They wrote: ":"You wrote: ")+x.body})))
+    .concat([{at:m.invited_at,kind:"event",body:"Added to the investor list"}]).sort((a,b)=>b.at.localeCompare(a.at));
+  let body;
+  if(P.personTab==="timeline") body=h("ol",{class:"timeline"},...tl.map(t=>h("li",null,h("span",{class:"badge "+(t.kind==="call"?"good":t.kind==="stage"?"ink":""),text:t.kind}),h("div",null,h("p",{text:t.body||""}),h("time",{text:new Date(t.at).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})})))));
+  else if(P.personTab==="investments") body=inv.length?h("div",{class:"todo"},...inv.map(i=>h("button",{class:"todo-row",onclick:()=>investmentSheet(i)},stageChip(i.stage),h("span",{class:"todo-t",text:offById(i.offering_id).name+" · "+usd(i.funded||i.amount)}),h("span",{class:"small muted",text:i.funded_at?"Funded "+fdate(i.funded_at):"Since "+fdate(i.stage_at)})))):h("p",{class:"muted",text:"No investments yet."});
+  else if(P.personTab==="documents") body=h("div",{class:"todo"},...inv.filter(i=>i.tax_form_path).map(i=>h("button",{class:"todo-row",onclick:async()=>{ const {data}=await S.sb.storage.from("investor-files").createSignedUrl(i.tax_form_path,600); if(data) window.open(data.signedUrl,"_blank"); }},chip("Tax form",""),h("span",{class:"todo-t",text:(i.details&&i.details.tax_form||"Tax form")+" for "+offById(i.offering_id).name})))
+    ,!inv.some(i=>i.tax_form_path)?h("p",{class:"muted",text:"No files yet. Tax forms they upload appear here."}):null);
+  else body=h("div",null,h("button",{class:"btn ghost sm",onclick:()=>{P.topic=threads().find(t=>t.email===m.email)?threads().find(t=>t.email===m.email).email+"|"+threads().find(t=>t.email===m.email).topic:null;go("messages");}},"Open messages"));
+  return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go("investors")},"← All investors")),
+    h("div",{class:"card"},h("div",{class:"card-head"},h("div",null,h("h2",{class:"oh",text:m.display_name||m.email}),h("div",{class:"small muted",text:[m.email,m.phone,m.country].filter(Boolean).join(" · ")})),
+        h("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},...(m.tags||[]).map(t=>chip(t,"")))),
+      h("div",{class:"kv2"},h("div",null,h("span",{class:"label",text:"Last seen in the portal"}),h("b",{text:m.last_seen?fdate(m.last_seen):"Not yet"})),
+        h("div",null,h("span",{class:"label",text:"Next follow-up"}),h("b",{text:m.next_follow_up?fdate(m.next_follow_up)+(m.follow_up_note?" · "+m.follow_up_note:""):"None set"})),
+        h("div",null,h("span",{class:"label",text:"Introduced by"}),h("b",{text:m.introduced_by?memberName(m.introduced_by):"You"}))),
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+        h("button",{class:"btn bronze sm",onclick:()=>touchSheet(m,"call")},"Log a call"),h("button",{class:"btn ghost sm",onclick:()=>touchSheet(m,"note")},"Add a note"),
+        h("button",{class:"btn ghost sm",onclick:()=>followSheet(m)},"Set a follow-up"),
+        m.next_follow_up?h("button",{class:"btn ghost sm",onclick:()=>ownerWrite(S.sb.from("members").update({next_follow_up:addDays(today(),7)}).eq("email",m.email),"Snoozed a week")},"Snooze 1 week"):null,
+        h("button",{class:"btn ghost sm",onclick:()=>contactSheet(m)},"Edit contact"),h("button",{class:"btn ghost sm",onclick:()=>passwordSheet(m)},"Set password"))),
+    h("div",{class:"seg",role:"tablist"},...tabs.map(([k,l])=>h("button",{"aria-pressed":String(P.personTab===k),onclick:()=>{P.personTab=k;render();}},l))),
+    h("div",{class:"card"},body)];
+}
+function touchSheet(m,kind){
+  const b=h("textarea",{id:"t-body",rows:"4",placeholder:kind==="call"?"What you talked about, and what happens next":"Your note"});
+  const next=h("input",{id:"t-next",type:"date"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!b.value.trim()) return;
+    const ok=await ownerWrite(S.sb.from("inv_touches").insert({email:m.email,kind,body:b.value.trim(),by:me()}),kind==="call"?"Call logged":"Note added");
+    if(ok&&next.value) await ownerWrite(S.sb.from("members").update({next_follow_up:next.value}).eq("email",m.email));
+    if(ok){ const open=P.investments.find(i=>i.email===m.email&&i.stage==="interested"); closeSheet();
+      if(kind==="call"&&open) openSheet("Mark the call done?",h("p",{style:"margin:0",text:`Move ${m.display_name||m.email}’s ${offById(open.offering_id).name} interest to Call done?`}),[h("button",{class:"btn ghost",onclick:closeSheet},"Not yet"),h("button",{class:"btn bronze",onclick:async()=>{ closeSheet(); await moveStage(open,"call_done"); }},"Move to Call done")]); } }},"Save");
+  openSheet(kind==="call"?"Log a call with "+(m.display_name||m.email):"Add a note",h("div",{class:"form"},field(kind==="call"?"Call notes":"Note",b,null,true),field("Follow up on",next,"Optional")),[h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
+}
+function followSheet(m){
+  const d=h("input",{id:"f-date",type:"date",value:m.next_follow_up||addDays(today(),3)}), n=h("input",{id:"f-note",value:m.follow_up_note||""});
+  openSheet("Follow-up for "+(m.display_name||m.email),h("div",{class:"form"},field("Date",d),field("What to do",n)),
+    [m.next_follow_up?h("button",{class:"btn ghost",onclick:async()=>{ if(await ownerWrite(S.sb.from("members").update({next_follow_up:null,follow_up_note:null}).eq("email",m.email),"Follow-up cleared")) closeSheet(); }},"Clear"):h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),
+     h("button",{class:"btn bronze",onclick:async()=>{ if(await ownerWrite(S.sb.from("members").update({next_follow_up:d.value||null,follow_up_note:n.value.trim()||null}).eq("email",m.email),"Follow-up set")) closeSheet(); }},"Save")]);
+}
+function contactSheet(m){
+  const f={name:h("input",{id:"c-name",value:m.display_name||""}),phone:h("input",{id:"c-phone",type:"tel",value:m.phone||""}),country:h("input",{id:"c-country",value:m.country||""}),tags:h("input",{id:"c-tags",value:(m.tags||[]).join(", "),placeholder:"family friend, accredited confirmed"})};
+  openSheet("Contact details",h("div",{class:"form"},field("Name",f.name),field("Phone",f.phone),field("Country",f.country),field("Tags",f.tags,"Separate with commas",true)),
+    [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),h("button",{class:"btn bronze",onclick:async()=>{ if(await ownerWrite(S.sb.from("members").update({display_name:f.name.value.trim()||null,phone:f.phone.value.trim()||null,country:f.country.value.trim()||null,tags:f.tags.value.split(",").map(x=>x.trim()).filter(Boolean)}).eq("email",m.email),"Saved")) closeSheet(); }},"Save")]);
+}
+
+/* ================= OWNER: OFFERINGS ================= */
+function vOfferings(){
+  if(!P.loaded) return noDb();
+  return [...P.offerings.map(o=>h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:o.name}),h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},statusChip(o),o.attorney_reviewed?chip("Attorney reviewed","good"):chip("Not attorney reviewed","warn"))),
+      h("div",{class:"facts4"},kv("Raise",o.raise?usd(o.raise):"Ongoing"),kv("Minimum",usd(o.minimum)),kv("Rate",ratePct(o.rate)+" a year"),kv("Term",o.term_months+" months")),
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("button",{class:"btn bronze sm",onclick:()=>offeringSheet(o)},"Edit"),h("button",{class:"btn ghost sm",onclick:()=>{S.preview=true;P.opp=o.id;go("opp");toast("Showing what your investor sees.");}},"Preview as investor")))),
+    h("p",{class:"fine",text:"Terms are frozen into each investment when you confirm its funding, so a later edit never changes a signed deal. The Why FatAtelier reasons show to investors only once Attorney reviewed is on."})];
+}
+function offeringSheet(o){
+  const d=det(o);
+  const f={name:h("input",{value:o.name}),status:h("select",null,...["draft","open","closing","full","closed"].map(s=>h("option",{value:s,text:s[0].toUpperCase()+s.slice(1)}))),pitch:h("textarea",{rows:"2"}),
+    raise:h("input",{inputmode:"numeric",value:o.raise?Math.round(o.raise).toLocaleString("en-US"):""}),minimum:h("input",{inputmode:"numeric",value:Math.round(o.minimum).toLocaleString("en-US")}),
+    rate:h("input",{inputmode:"decimal",value:String(Math.round(o.rate*10000)/100)}),term:h("input",{inputmode:"numeric",value:String(o.term_months)}),pays:h("input",{value:o.pays||""}),
+    show:h("input",{type:"checkbox"}),att:h("input",{type:"checkbox"}),phase:h("select",null,...PHASE_RAIL.map((p,k)=>h("option",{value:String(k),text:p}))),
+    next:h("input",{value:d.next||""}),nextd:h("input",{type:"date",value:d.next_date||""}),options:h("input",{value:(d.options||[]).join("; "),placeholder:"e.g. 12% loan; 8% pref plus 30% of profit"}),
+    risks:h("textarea",{rows:"5"}),why:h("textarea",{rows:"5"}),formd:h("input",{type:"checkbox"})};
+  f.status.value=o.status; f.pitch.value=o.pitch||""; f.show.checked=o.show_commitments; f.att.checked=o.attorney_reviewed; f.phase.value=String(d.phase||0);
+  f.risks.value=(d.risks||[]).join("\n"); f.why.value=(d.why||[]).join("\n"); f.formd.checked=!!d.form_d_filed;
+  const chk=(c,t)=>h("label",{class:"chk full"},c,h("span",{text:t}));
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ const nd=Object.assign({},d,{phase:+f.phase.value,next:f.next.value.trim(),next_date:f.nextd.value,options:f.options.value.split(";").map(x=>x.trim()).filter(Boolean),
+      risks:f.risks.value.split("\n").map(x=>x.trim()).filter(Boolean),why:f.why.value.split("\n").map(x=>x.trim()).filter(Boolean),form_d_filed:f.formd.checked||undefined});
+    if(await ownerWrite(S.sb.from("inv_offerings").update({name:f.name.value.trim()||o.name,status:f.status.value,pitch:f.pitch.value.trim(),raise:num(f.raise.value)||null,minimum:num(f.minimum.value)||o.minimum,
+      rate:(parseFloat(f.rate.value)||12)/100,term_months:parseInt(f.term.value)||o.term_months,pays:f.pays.value.trim(),show_commitments:f.show.checked,attorney_reviewed:f.att.checked,details:nd,updated_at:new Date().toISOString()}).eq("id",o.id),"Offering saved")) closeSheet(); }},"Save");
+  openSheet("Edit "+o.name,h("div",{class:"form"},field("Name",f.name),field("Status",f.status,"Draft hides it from investors"),field("One-line pitch",f.pitch,null,true),
+    field("Raise ($)",f.raise,"Leave empty for ongoing"),field("Minimum ($)",f.minimum),field("Rate, % a year",f.rate,o.kind==="quick_capital"?"12 means $100 a month per $10,000":"Simple interest"),field("Term, months",f.term),
+    field("How it pays",f.pays,null,true),field("Terms options investors can choose",f.options,"Separate with semicolons; leave empty for one set of terms",true),
+    o.kind==="property"?field("Current phase",f.phase):null,o.kind==="property"?field("Next finish point",f.next):null,o.kind==="property"?field("Its date",f.nextd):null,
+    field("Risks, one per line",f.risks,null,true),field("Why FatAtelier, one per line",f.why,null,true),
+    chk(f.show,"Show the commitments bar to investors"),chk(f.att,"Attorney reviewed: show Why FatAtelier to investors"),chk(f.formd,"Form D filed for this offering")),
+    [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
+}
+
+/* ================= HOW IT WORKS (still frames) ================= */
+function howItWorks(){
+  const scenes=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Every opportunity shows what it is, how you get paid and the risks, in dollars."],
+    ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
+    ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the right account."],["Watch every phase and every dollar","Your portfolio shows what’s earned and paid, the build phase, draws and receipts."],
+    ["Want to bring someone?","Introduce them, and Francis sends the invite himself."]];
+  let k=0; const box=h("div",{class:"hiw"});
+  const show=()=>box.replaceChildren(h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{text:scenes[k][0]}),h("p",{class:"muted",style:"margin:0",text:scenes[k][1]}),
+    h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("i",{class:j===k?"on":""}))));
+  show();
+  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(k<scenes.length-1){k++;show(); if(k===scenes.length-1) nextB.textContent="Enter your portal";} else { closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} } }},"Next");
+  openSheet("How it works",box,[h("button",{class:"btn ghost",onclick:()=>{closeSheet();try{localStorage.setItem("fa-hiw","1");}catch(_){}}},"Skip"),nextB]);
+}
+
+/* ================= wiring into index.html ================= */
+const PORTAL_TABS={
+  portfolio:["Portfolio","Everything you hold with FatAtelier."],
+  opps:["Opportunities","Two ways to invest with FatAtelier, shown in dollars."],
+  opp:["Opportunity",""], inv:["Your investment",""],
+  messages:["Messages","Talk to Francis. One thread per topic."],
+  home:["Overview","The raise, the money at work and what needs you today."],
+  pipeline:["Pipeline","Every person from introduction to active investor."],
+  investors:["Investors","Everyone on your list, their stage and their next follow-up."],
+  person:["Investor record",""],
+  followups:["Follow-ups","Reminders to you, from the rules in the design."],
+  offerings:["Offerings","Terms, status and what investors see for each way to invest."]};
+for(const [k,[l,d]] of Object.entries(PORTAL_TABS)) if(!TABS.some(t=>t[0]===k)) TABS.push([k,l,d]);
+const roomTab=TABS.find(t=>t[0]==="overview"); if(roomTab){ roomTab[1]="The Blend room"; }
+window.PORTAL_SHORT={portfolio:"Home",opps:"Invest",messages:"Messages",home:"Home",pipeline:"Pipeline",investors:"People",followups:"To do",offerings:"Offers"};
+window.PORTAL_VIEWS={portfolio:vPortfolio,opps:vOpps,opp:vOpp,inv:vInv,messages:vMessages,home:vHome,pipeline:vPipeline,investors:vInvestors,person:vPerson,followups:vFollowups,offerings:vOfferings};
+window.portalNav=function(){
+  const room=["overview","docs","design","draws","budget","ledger","updates","plan"];
+  if(isInvestorView()) return {groups:[["",["portfolio","opps","messages"]],["The Blend",room]],prim:["portfolio","opps","messages","overview"]};
+  return {groups:[["",["home","pipeline","investors","followups","messages","offerings"]],["The Blend",room]],prim:["home","pipeline","investors","messages"]};
+};
+window.portalTitle=function(k){
+  if(k==="portfolio"){ const hr=new Date().getHours(); const n=firstName(S.me&&S.me.name&&S.me.name!=="FatAtelier"?S.me.name:"");
+    return [k,(hr<12?"Good morning":hr<18?"Good afternoon":"Good evening")+(n?", "+n:""),new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})]; }
+  if(k==="opp"){ const o=P.offerings.find(x=>x.id===P.opp); return [k,"Opportunities","Private offering, shared with you personally"]; }
+  if(k==="inv"){ const i=P.investments.find(x=>x.id===P.inv); return [k,"Your investment",i?offById(i.offering_id).name:""]; }
+  if(k==="person"){ const m=(S.members||[]).find(x=>x.email===P.person); return [k,"Investor record",m?(m.display_name||m.email):""]; }
+  return null;
+};
+window.portalActions=function(k,actions){
+  if(isInvestorView()&&k==="portfolio") actions.append(h("button",{class:"btn ghost",onclick:howItWorks},"How it works"));
+  if(!isInvestorView()&&k==="messages") actions.append(h("button",{class:"btn bronze",onclick:newThreadSheet},icon("plus"),"New message"));
+};
+window.portalBoot=async function(sb,email,meRow){
+  S.me.email=email;
+  if(!location.hash||location.hash==="#"||!TABS.some(t=>"#"+t[0]===location.hash)||["#opp","#inv","#person"].includes(location.hash)) tab=S.isOwner?"home":"portfolio";
+  if(S.isOwner&&!S.members) await loadMembers();
+  try{ await pLoad(); }catch(e){ console.warn(e); }
+  liveSubscribe();
+  sb.rpc("inv_seen").then(()=>{},()=>{});
+  setInterval(()=>{ if(document.visibilityState==="visible") pLoad(); },60000);
+  if(!S.isOwner){ let seen=null; try{ seen=localStorage.getItem("fa-hiw"); }catch(_){} if(!seen) setTimeout(howItWorks,600); }
+};
+/* the preview switch must fall back to a page both sides have */
+const _render=render;
+render=function(){ const inv=["portfolio","opps","opp","inv"], own=["home","pipeline","investors","person","followups","offerings"];
+  if(isInvestorView()&&own.includes(tab)) tab="portfolio"; if(!isInvestorView()&&inv.includes(tab)&&tab!=="opp") tab="home";
+  _render(); const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
+boot();
