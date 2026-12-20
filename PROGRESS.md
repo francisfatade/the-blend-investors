@@ -2,6 +2,23 @@
 
 Read this first when switching between laptop and office computer. Newest entry on top.
 
+## 2026-12-20, afternoon (Claude Code, cloud session)
+
+- Live on Cloudflare Pages (https://the-blend-investors.pages.dev), built from main c064628. Francis signs in as owner,
+  so he lands on owner screens; the investor screens are behind the "Investor view" switch.
+- Added (PR #2): owner Home banner "See exactly what an investor sees" with "Walk the invest steps" (a sample
+  walk-through of all six steps, nothing saved) and "Play How it works"; an "Investor view" button on Home; a
+  "Back to owner view" bar while previewing. Animations: page entrance, step tracker, raise/phase bars, animated
+  "How it works" (seven drawn scenes that play on their own). Fixed a stray "null" on the Funding step.
+- Signed-out front page (PR #2): story hero with The Blend rendering, "Two ways to invest" cards (Quick Capital,
+  The Blend) with NO rates, minimums or returns, the How it works animation playing, sign-in panel, 506(b) note.
+  Rule 506(b) bars a public offer, so terms stay behind sign-in; confirm the wording with the attorney.
+- How it works rebuilt to the design doc storyboard: 8 animated drawn scenes (invite envelope, blueprint + turning
+  cube, design/make/build with CNC and crew, two doors, handshake/sign/safe, building rising + ledger, referral,
+  end card), Replay, Skip; still frames with reduced motion. Cloudinary not needed for this.
+- Found: Joseph's row in `members` is gone (his sign-in account still exists), so he can't open the portal. Francis decided
+  (Dec 20) to leave him off; don't restore unless he asks.
+
 ## 2026-12-20, later (Claude Code, cloud session)
 
 Status: portal built and tested on branch `claude/nifty-bell-w4772x` (draft PR #1). Not live yet: nothing merged to `main`.

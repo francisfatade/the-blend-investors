@@ -301,6 +301,7 @@ function interestSheet(o,existing){
   const upd=()=>{ const v=num(a.value); hint.textContent=v? (o.kind==="quick_capital"?`${usd(v)} would pay ${usd(TERMS.monthly(v,o.rate))} every month.`:`${usd(v)} would become ${usd(TERMS.atTerm(v,o.rate,o.term_months))} at a ${o.term_months}-month sale.`):""; };
   a.addEventListener("input",upd); upd();
   const send=h("button",{class:"btn bronze",onclick:async()=>{ const v=Math.round(num(a.value)); if(v<o.minimum){ err.textContent=`The minimum is ${usd(o.minimum)}.`; return; }
+    if(S.preview&&S.isOwner){ closeSheet(); startDemo(o,v,pref?pref.value:null,qs.value||null); return; }
     send.disabled=true; const ok=await rpc("inv_express_interest",{p_offering:o.id,p_amount:v,p_pref:pref?pref.value:null,p_questions:qs.value||null},"Sent. Francis will call you to talk it through.");
     send.disabled=false; if(ok){ closeSheet(); const i=P.investments.find(x=>x.offering_id===o.id&&x.email===me()&&OPEN_STAGES.includes(x.stage)); if(i){ P.inv=i.id; go("inv"); } } }},existing?"Update":"Send to Francis");
   openSheet(existing?"Change your amount":"I’m interested in "+o.name,h("div",{class:"form"},
@@ -313,6 +314,7 @@ function interestSheet(o,existing){
 /* ================= INVESTOR: INVESTMENT (flow + position) ================= */
 const STEPS=["Interest","Call","Your details","Questions","Documents","Funding"];
 function stepIndex(i){
+  if(i.id==="demo") return P.demoStep;
   if(i.stage==="active"||i.stage==="paid_out") return 6;
   if(i.stage==="funding") return 5;
   const detailsDone=!!(i.details&&i.details.legal_name), suitDone=!!(i.suitability&&i.suitability.saved_at);
@@ -320,12 +322,35 @@ function stepIndex(i){
   if(i.stage==="call_done") return !detailsDone?2:!suitDone?3:4;
   return 1;
 }
+
+/* ---- sample walk-through for the owner's investor view: nothing is saved ---- */
+const DEMO_STAGE=["interested","interested","call_done","call_done","docs_out","funding","active"];
+function startDemo(o,amount,pref,questions){
+  P.demo={id:"demo",offering_id:o.id,email:"",amount,terms_pref:pref,questions,paid_to_date:0,funded:0,funded_at:null,stage:"interested",details:null,suitability:null,wire_info:null};
+  P.demoStep=1; P.inv="demo"; go("inv"); toast("Sample walk-through. Nothing is saved.");
+}
+function setDemoStep(k){
+  const d=P.demo; P.demoStep=Math.max(1,Math.min(6,k)); d.stage=DEMO_STAGE[P.demoStep];
+  d.wire_info=P.demoStep===5?"Sample only. Francis confirms the real wire details with each investor by phone.":null;
+  if(P.demoStep===6){ const f=new Date(); f.setMonth(f.getMonth()-2); d.funded=d.amount; d.funded_at=f.toISOString().slice(0,10); }
+  else { d.funded=0; d.funded_at=null; }
+  render();
+}
+function demoBar(){
+  const k=P.demoStep, names=["","A call with Francis","Your details","Investor questions","Documents","Funding","Active"];
+  return h("div",{class:"demobar"},h("div",null,h("b",{text:"Sample walk-through"}),h("span",{text:` Step ${k} of 6: ${names[k]}. This is what an investor sees; nothing here is saved.`})),
+    h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn ghost sm",disabled:k<=1?"":null,onclick:()=>setDemoStep(k-1)},"← Previous step"),
+      h("button",{class:"btn bronze sm",disabled:k>=6?"":null,onclick:()=>setDemoStep(k+1)},k>=6?"Last step":"Next step →")));
+}
+function enterInvestorView(t){ S.preview=true; go(t||"portfolio"); toast("Showing what your investors see."); }
+function leaveInvestorView(){ S.preview=false; go("home"); }
+
 function vInv(){
-  const i=P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
+  const i=P.inv==="demo"&&isInvestorView()?P.demo:P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
   const o=offById(i.offering_id), cur=stepIndex(i), pos=TERMS.position(i,o,today());
   const tracker=h("ol",{class:"steps6"},...STEPS.map((s,k)=>h("li",{class:k<cur?"done":k===cur?"now":""},h("span",{class:"dot6",text:k<cur?"✓":String(k+1)}),h("span",{text:s}))));
   const panel=h("div",{class:"card"});
-  const head=(t,p)=>[h("h3",{text:t}),p?h("p",{class:"muted",style:"margin:0",text:p}):null];
+  const head=(t,p)=>[h("h3",{text:t})].concat(p?[h("p",{class:"muted",style:"margin:0",text:p})]:[]);
   if(cur<=1){ panel.append(...head(cur===0?"Interest":"A call with Francis",`You told Francis you’re interested in ${usd(i.amount)}${i.terms_pref?" ("+i.terms_pref+")":""}. He’ll call you to talk it through and answer your questions.`),
       i.questions?h("div",{class:"note-line",text:"Your questions: "+i.questions}):null,
       h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn bronze",href:"tel:"+CONTACT.tel},"Call Francis now"),
@@ -355,6 +380,7 @@ function vInv(){
     h("p",{class:"fine",text:pos.qc?`Assumes ${usd(pos.monthlyPay)} a month for one ${pos.months}-month term. Your money comes back at the end of a term when either side stops.`:`Assumes repayment at month ${pos.months}${pos.maturity?" ("+fdate(pos.maturity)+")":""}. A later sale adds interest until the loan is repaid.`}));
   return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go(isInvestorView()?"portfolio":"pipeline")},"← Back")),
     h("div",{class:"card-head"},h("div",null,h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name})),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
+    i.id==="demo"?demoBar():null,
     cur<6?tracker:null,
     h("div",{class:"cols hero"},h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},panel,
         h("div",{class:"card"},h("h3",{text:o.kind==="property"?"The build":"The term"}),o.kind==="property"?phaseRail(o):termRail(i,o),
@@ -380,6 +406,7 @@ function detailsSheet(i){
     const file=f.file.files&&f.file.files[0];
     if(file){ if(file.size>25*1048576){ err.textContent="That file is over 25 MB."; save.disabled=false; save.textContent="Save"; return; }
       path=me()+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"-"+file.name.replace(/[^A-Za-z0-9._-]+/g,"-").slice(-60);
+      if(S.preview&&S.isOwner){ toast("Sample only. Nothing is saved in the investor view."); save.disabled=false; save.textContent="Save"; return; }
       const {error}=await S.sb.storage.from("investor-files").upload(path,file,{contentType:file.type||"application/octet-stream"});
       if(error){ err.textContent="The file didn’t upload. Try again."; save.disabled=false; save.textContent="Save"; return; } }
     const ok=await rpc("inv_save_details",{p_id:i.id,p_details:{legal_name:f.legal_name.value.trim(),entity:f.entity.value,company:f.company.value.trim()||null,address:f.address.value.trim(),phone:f.phone.value.trim()||null,country:f.country.value,tax_form:form()},p_tax_form:path},"Details saved");
@@ -471,7 +498,10 @@ function vHome(){
       h("tbody",null,...P.offerings.map(o=>{ const inv=P.investments.filter(i=>i.offering_id===o.id);
         const s=st=>inv.filter(i=>st.includes(i.stage)).reduce((a,i)=>a+(+i.funded||+i.amount),0);
         return h("tr",null,h("td",{text:o.name}),h("td",null,statusChip(o)),h("td",{class:"n",text:o.raise?usd(o.raise):"Ongoing"}),h("td",{class:"n",text:usd(s(["interested","call_done"]))}),h("td",{class:"n",text:usd(s(["docs_out","funding","active"]))}),h("td",{class:"n",text:String(new Set(inv.filter(i=>OPEN_STAGES.includes(i.stage)).map(i=>i.email)).size)})); })))));
-  return [figs,h("div",{class:"cols hero"},needs,h("div",{class:"card"},h("h3",{text:"Pipeline at a glance"}),h("div",{class:"mini-board"},...BOARD.map(([k,l])=>h("button",{onclick:()=>go("pipeline")},h("b",{text:String(boardCards(k).length)}),h("span",{text:l})))))),offers];
+  const walk=h("div",{class:"walk"},h("div",{class:"walk-t"},h("span",{class:"label",text:"Your investors’ side"}),h("h3",{text:"See exactly what an investor sees"}),
+      h("p",{class:"muted",style:"margin:0",text:"Opportunities, the calculator, and every step from “I’m interested” to funded. Walk it as a sample; nothing is saved."})),
+    h("div",{class:"walk-b"},h("button",{class:"btn bronze",onclick:()=>enterInvestorView("opps")},"Walk the invest steps"),h("button",{class:"btn ghost",onclick:howItWorks},"Play “How it works”")));
+  return [walk,figs,h("div",{class:"cols hero"},needs,h("div",{class:"card"},h("h3",{text:"Pipeline at a glance"}),h("div",{class:"mini-board"},...BOARD.map(([k,l])=>h("button",{onclick:()=>go("pipeline")},h("b",{text:String(boardCards(k).length)}),h("span",{text:l})))))),offers];
 }
 function reminderRow(r){ const late=r.due<today();
   return h("button",{class:"todo-row",onclick:r.go},h("span",{class:"badge "+(late?"warn":""),text:r.kind}),h("span",{class:"todo-t",text:r.title}),h("span",{class:"small muted",text:r.due<=today()?(late?"Since "+fdate(r.due):"Today"):fdate(r.due)})); }
@@ -654,18 +684,124 @@ function offeringSheet(o){
 }
 
 /* ================= HOW IT WORKS (still frames) ================= */
-function howItWorks(){
-  const scenes=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Every opportunity shows what it is, how you get paid and the risks, in dollars."],
-    ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
-    ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the right account."],["Watch every phase and every dollar","Your portfolio shows what’s earned and paid, the build phase, draws and receipts."],
-    ["Want to bring someone?","Introduce them, and Francis sends the invite himself."]];
-  let k=0; const box=h("div",{class:"hiw"});
-  const show=()=>box.replaceChildren(h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{text:scenes[k][0]}),h("p",{class:"muted",style:"margin:0",text:scenes[k][1]}),
-    h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("i",{class:j===k?"on":""}))));
-  show();
-  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(k<scenes.length-1){k++;show(); if(k===scenes.length-1) nextB.textContent="Enter your portal";} else { closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} } }},"Next");
-  openSheet("How it works",box,[h("button",{class:"btn ghost",onclick:()=>{closeSheet();try{localStorage.setItem("fa-hiw","1");}catch(_){}}},"Skip"),nextB]);
+const figure=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="7" fill="${c||"var(--oak)"}" stroke="none"/><path d="M${x-10} ${y+30}c0-12 4-20 10-20s10 8 10 20" fill="${c||"var(--oak)"}" stroke="none"/>`;
+const HIW_ART=[
+ /* 1 Invite: envelope slides in, flap opens, letter rises */
+ `<g class="slide" style="--fx:-140px;--d:0s">
+   <path class="flap" d="M118 60l62 40 62-40z" fill="var(--rail)" style="--d:1s"/>
+   <g class="rise" style="--d:1.5s;--ry:44px"><rect x="136" y="24" width="88" height="62" rx="4" fill="var(--surface)" stroke="none"/><path d="M150 42h60M150 54h44M150 66h52" stroke="var(--line)" stroke-width="3"/></g>
+   <path d="M118 60h124v76H118z" fill="var(--rail)"/><path d="M118 136l50-38M242 136l-50-38" opacity=".6"/>
+   <circle class="pop" cx="180" cy="104" r="11" fill="var(--bronze)" stroke="none" style="--d:.6s"/><path class="pop" d="M174 104c2-3 4-3 6 0s4 3 6 0" stroke="var(--surface)" stroke-width="1.6" style="--d:.7s"/></g>`,
+ /* 2 Look: blueprint lines on a phone draw The Blend; a cube turns beside it */
+ `<rect class="ln" pathLength="1" x="70" y="14" width="78" height="124" rx="12"/><path class="ln" pathLength="1" d="M100 128h18" style="--d:.3s"/>
+  <path class="ln" pathLength="1" d="M80 112h58M84 112V54h50v58M84 54l25-14 25 14" stroke="var(--bronze)" style="--d:.5s"/>
+  <path class="ln" pathLength="1" d="M92 64h10v12H92zM116 64h10v12h-10zM92 86h10v12H92zM116 86h10v26h-10z" stroke-width="1.6" style="--d:1.1s"/>
+  <g class="spin" style="transform-origin:262px 76px"><path class="ln" pathLength="1" d="M262 40l34 18v38l-34 18-34-18V58zM228 58l34 18 34-18M262 76v38" style="--d:.8s"/></g>
+  <text class="rise" x="262" y="140" style="--d:1.6s">Diamond Cube</text>`,
+ /* 3 Built by us: drawing -> Newark shop CNC -> crew carries the panel to site */
+ `<rect class="ln" pathLength="1" x="22" y="40" width="70" height="80" rx="4"/><path class="ln" pathLength="1" d="M32 104V66l25-14 25 14v38z" stroke="var(--bronze)" style="--d:.3s"/>
+  <path class="ln" pathLength="1" d="M128 44h96M132 44v76M220 44v76M124 120h104" style="--d:.5s"/>
+  <rect class="pop" x="146" y="88" width="60" height="22" rx="2" fill="var(--oak)" stroke="none" style="--d:.9s"/>
+  <g class="loopx" style="--dx:44px;--d:1.1s"><rect x="146" y="44" width="12" height="30" fill="var(--rail)"/><path d="M152 74v12" stroke="var(--bronze)" stroke-width="3"/></g>
+  <path class="ln" pathLength="1" d="M262 120V82l32-24 32 24v38z" style="--d:.7s"/>
+  <g class="carry" style="--d:1.6s">${figure(240,84)}<rect x="232" y="98" width="40" height="6" rx="2" fill="var(--bronze)" stroke="none"/>${figure(266,84)}</g>
+  <text class="rise" x="57" y="140" style="--d:.4s">Design</text><text class="rise" x="176" y="140" style="--d:.8s">Make in Newark</text><text class="rise" x="294" y="140" style="--d:1.2s">Build</text>`,
+ /* 4 Choose: two doors swing open */
+ `<rect x="56" y="22" width="92" height="114" rx="4" fill="var(--rail)"/>
+  <path d="M84 80h36v46c0 6-4 8-8 8H92c-4 0-8-2-8-8z"/><path d="M80 80h44"/>
+  <circle class="drop" cx="102" cy="40" r="7" fill="var(--bronze)" stroke="none" style="--d:1.4s"/>
+  <text class="rise" x="102" y="14" style="--d:1.2s">Every month</text>
+  <rect x="212" y="22" width="92" height="114" rx="4" fill="var(--rail)"/>
+  <rect class="grow" x="226" y="104" width="34" height="30" fill="var(--oak)" stroke="none" style="--d:1.3s"/><rect class="grow" x="226" y="76" width="34" height="27" fill="var(--oak)" stroke="none" style="--d:1.7s"/><rect class="grow" x="226" y="50" width="34" height="25" fill="var(--oak)" stroke="none" style="--d:2.1s"/>
+  ${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>`<rect class="pop" x="${268+(i%3)*11}" y="${54+Math.floor(i/3)*11}" width="8" height="8" rx="1.5" fill="var(--bronze)" stroke="none" style="--d:${1.4+i*.15}s"/>`).join("")}
+  <text class="rise" x="258" y="14" style="--d:1.2s">12-month build</text>
+  <rect class="swing" x="56" y="22" width="92" height="114" rx="4" fill="var(--oak)" stroke="var(--rail)" style="--d:.5s;transform-origin:left"/>
+  <rect class="swing" x="212" y="22" width="92" height="114" rx="4" fill="var(--oak)" stroke="var(--rail)" style="--d:.7s;transform-origin:right"/>`,
+ /* 5 Commit: handshake, signature with a check, coins into the Project LLC safe */
+ `<rect class="slide" x="26" y="64" width="44" height="20" rx="10" fill="var(--oak)" stroke="none" style="--fx:-30px;--d:0s"/><rect class="slide" x="64" y="64" width="44" height="20" rx="10" fill="var(--bronze)" stroke="none" style="--fx:30px;--d:0s"/>
+  <path class="ln" pathLength="1" d="M128 96c8-26 16-26 20-8s12 16 18-4 12-12 16 6" stroke="var(--surface)" style="--d:.7s"/><path class="ln" pathLength="1" d="M124 110h70" style="--d:.5s"/>
+  <path class="ln" pathLength="1" d="M200 74l8 9 16-20" stroke="var(--bronze)" stroke-width="3" style="--d:1.4s"/>
+  <rect class="ln" pathLength="1" x="250" y="62" width="76" height="70" rx="6" style="--d:.9s"/><circle class="ln" pathLength="1" cx="288" cy="97" r="13" style="--d:1.2s"/><path d="M284 61h8" stroke="var(--rail)" stroke-width="4"/>
+  <circle class="drop" cx="288" cy="24" r="7" fill="var(--bronze)" stroke="none" style="--d:1.8s;--dy:36px"/>
+  <text class="rise" x="67" y="112" style="--d:.5s">Talk it through</text><text class="rise" x="164" y="132" style="--d:1.2s">Sign</text>
+  <text class="rise" x="288" y="146" style="--d:1.5s">Fund the Project LLC</text>`,
+ /* 6 Track: building rises floor by floor, phase rail fills, receipts drop into the ledger */
+ `<path d="M30 124h110"/>
+  ${[0,1,2,3].map(i=>`<rect class="grow" x="48" y="${100-i*22}" width="74" height="21" fill="${i===3?"var(--bronze)":"var(--oak)"}" stroke="none" style="--d:${.3+i*.55}s"/>`).join("")}
+  ${[0,1,2,3,4,5].map(i=>`<rect x="${32+i*18}" y="136" width="15" height="5" rx="2.5" fill="var(--rail-line)" stroke="none"/><rect class="fill" x="${32+i*18}" y="136" width="15" height="5" rx="2.5" fill="var(--bronze)" stroke="none" style="--d:${.3+i*.45}s"/>`).join("")}
+  <path class="ln" pathLength="1" d="M224 70h96v66h-96zM272 70v66M234 90h28M234 104h28M282 90h28M282 104h20" style="--d:.4s"/>
+  <g class="drop" style="--d:1.2s;--dy:40px"><rect x="258" y="14" width="28" height="34" rx="2" fill="var(--surface)" stroke="none"/><path d="M264 24h16M264 32h12" stroke="var(--line)" stroke-width="2.5"/></g>`,
+ /* 7 Refer: tap a friend, a card goes to Francis, a new envelope goes out */
+ `${figure(54,70)}<circle class="ping" cx="54" cy="66" r="22" fill="none" stroke="var(--bronze)" style="--d:.3s"/>
+  ${figure(180,70,"var(--bronze)")}<text class="rise" x="180" y="126" style="--d:.2s">Francis</text>
+  <g class="fly" style="--fx:58px;--d:.8s"><rect x="76" y="56" width="30" height="20" rx="3" fill="var(--surface)" stroke="none"/><path d="M82 63h18M82 69h12" stroke="var(--line)" stroke-width="2"/></g>
+  <g class="fly" style="--fx:54px;--d:2.2s"><rect x="206" y="58" width="34" height="22" rx="2" fill="var(--rail)"/><path d="M206 58l17 12 17-12" /></g>
+  <g class="rise" style="--d:3s">${figure(318,70)}</g><text class="rise" x="318" y="126" style="--d:3.1s">New invite</text>`,
+ /* 8 End card */
+ `<path class="ln" pathLength="1" d="M128 58c18-12 36 12 52 0s36-12 52 0" stroke="var(--oak)" stroke-width="3"/><path class="ln" pathLength="1" d="M128 74c18-12 36 12 52 0s36-12 52 0" stroke="var(--oak)" stroke-width="3" style="--d:.25s"/>
+  <text class="rise logo" x="180" y="112" style="--d:.6s">FatAtelier</text>`];
+const HIW_SCENES=[["It starts with a personal invite","You’re here because Francis invited you. No ads and no strangers."],["See each project, its plan and its terms","Blueprints, renderings and the full terms for every opportunity, in one place."],
+  ["One team designs it, makes it and builds it","From the drawing to the Newark shop to the site, with no outside markups."],["Two ways in","Monthly payments from the business, or a 12-month build."],
+  ["Talk it through, sign, and fund","A call with Francis, the attorney’s papers, then a wire to the project’s own account."],["Watch every phase and every dollar","The building rises, the phase rail fills, and every receipt lands in the ledger."],
+  ["Want to bring someone?","Introduce them, and Francis sends the invite himself."],["Welcome to your portal","Everything you hold with FatAtelier, in one place."]];
+function hiwPlayer(opts){
+  const o=opts||{}, SLIDE=o.slide||6500, scenes=HIW_SCENES; let k=0, timer=0, paused=false;
+  const box=h("div",{class:"hiw"+(o.inline?" inline":"")});
+  const art=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 360 150"); s.setAttribute("role","img"); s.setAttribute("aria-label",scenes[k][0]); s.setAttribute("class","hiw-art"); s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${HIW_ART[k]}</g>`; return s; };
+  const tick=()=>{ clearTimeout(timer); if(paused) return; if(k<scenes.length-1) timer=setTimeout(()=>{ if(!box.isConnected) return; k++; show(); },SLIDE); else if(o.loop) timer=setTimeout(()=>{ if(!box.isConnected) return; k=0; show(); },SLIDE); };
+  const show=()=>{ box.replaceChildren(art(),h("span",{class:"label",text:`${k+1} of ${scenes.length}`}),h("h3",{class:"hiw-in",text:scenes[k][0]}),h("p",{class:"muted hiw-in",style:"margin:0;--d:.15s",text:scenes[k][1]}),
+      h("div",{class:"hiw-dots"},...scenes.map((_,j)=>h("button",{type:"button",class:j<k?"past":j===k?"on":"","aria-label":`Scene ${j+1}`,style:`--t:${SLIDE}ms`,onclick:()=>{k=j;show();}},h("i")))));
+    box.classList.toggle("paused",paused); if(o.onScene) o.onScene(k,scenes.length); tick(); };
+  box.addEventListener("mouseenter",()=>{paused=true;box.classList.add("paused");clearTimeout(timer);});
+  box.addEventListener("mouseleave",()=>{paused=false;box.classList.remove("paused");tick();});
+  return {el:box,show,next:()=>{ if(k<scenes.length-1){k++;show();} },replay:()=>{k=0;show();},stop:()=>clearTimeout(timer),get k(){return k;},n:scenes.length};
 }
+window.hiwPlayer=hiwPlayer;
+function howItWorks(){
+  const done=()=>{ pl.stop(); closeSheet(); try{localStorage.setItem("fa-hiw","1");}catch(_){} };
+  const nextB=h("button",{class:"btn bronze",onclick:()=>{ if(pl.k<pl.n-1) pl.next(); else done(); }},"Next");
+  const replayB=h("button",{class:"btn ghost",hidden:true,onclick:()=>pl.replay()},"Replay");
+  const pl=hiwPlayer({onScene:(k,n)=>{ nextB.textContent=k===n-1?"Enter your portal":"Next"; replayB.hidden=k!==n-1; }});
+  pl.show();
+  openSheet("How it works",pl.el,[h("button",{class:"btn ghost",onclick:done},"Skip"),replayB,nextB]);
+}
+
+
+/* ---- signed-out front page: the story and the two ways in, no terms (Rule 506(b): no public offer) ---- */
+window.portalGate=function(g,art,box){
+  g.classList.add("landing"); const keep=g.scrollTop;
+  const toSignIn=()=>{ const el=g.querySelector(".land-signin"); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); const i=el.querySelector("input"); if(i) setTimeout(()=>i.focus({preventScroll:true}),400);} };
+  const mark=()=>{ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 46 22"); s.setAttribute("aria-hidden","true"); s.innerHTML='<path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/>'; return s; };
+  const way=(cls,tag,title,body,points)=>h("article",{class:"land-way "+cls},h("div",{class:"land-way-art"},cls==="qc"?wayArtQC():wayArtBlend()),
+    h("div",{class:"land-way-t"},h("span",{class:"label",text:tag}),h("h3",{text:title}),h("p",{text:body}),h("ul",null,...points.map(t=>h("li",{text:t})))));
+  const pl=hiwPlayer({inline:true,loop:true,slide:6500});
+  const page=h("div",{class:"land"},
+    h("header",{class:"land-top"},h("div",{class:"land-mark"},mark(),h("b",{text:"FatAtelier"}),h("span",{text:"Investor portal"})),h("button",{class:"btn bronze sm",onclick:toSignIn},"Sign in")),
+    h("section",{class:"land-hero"},
+      h("div",{class:"land-hero-img"},h("img",{src:"login.jpg",alt:"Rendering of The Blend, 686–688 Bergen Street, Newark"})),
+      h("div",{class:"land-hero-t"},h("span",{class:"label",text:"Private investor portal"}),
+        h("h1",{text:"One team designs it, makes it and builds it."}),
+        h("p",{text:"FatAtelier is the architect, the Newark fabrication shop and the builder. Invited investors follow every phase and every dollar here, from the first drawing to the keys."}),
+        h("div",{class:"land-cta"},h("button",{class:"btn bronze",onclick:toSignIn},"Sign in to your portal"),h("a",{class:"btn ghost",href:"#land-ways"},"Two ways to invest"))),
+      h("div",{class:"land-signin"},box)),
+    h("section",{class:"land-ways",id:"land-ways"},h("div",{class:"land-head"},h("span",{class:"label",text:"Two ways to invest"}),h("h2",{text:"Choose how your money works with us"}),
+        h("p",{class:"muted",text:"Both are private offerings for people Francis knows. The terms, the documents and the numbers are shared inside the portal, after you sign in."})),
+      h("div",{class:"land-way-grid"},
+        way("qc","Quick Capital","Lend to the business","A loan to the company behind Xtrim Cabinets and FatAtelier: kitchens, vanities and closets made in the Newark shop.",["Paid every month","Short, renewable terms","Your money back at the end of a term"]),
+        way("blend","Property development","Fund The Blend","A loan to the project’s own LLC for three homes at 686–688 Bergen Street, Newark, designed, made and built by FatAtelier.",["Repaid at sale or refinance","Follow the build phase by phase","Every draw and receipt in the ledger"]))),
+    h("section",{class:"land-how"},h("div",{class:"land-head"},h("span",{class:"label",text:"How it works"}),h("h2",{text:"From a personal invite to watching every dollar"})),pl.el),
+    h("footer",{class:"land-foot"},h("p",{text:"Private offerings under SEC Rule 506(b), made only to people FatAtelier knows personally. Nothing on this page is an offer to sell or a solicitation of an offer to buy securities."})));
+  g.replaceChildren(page); pl.show(); g.scrollTop=keep;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target);} }),{threshold:.15});
+  page.querySelectorAll(".land-ways,.land-how,.land-way").forEach(el=>{ el.classList.add("reveal"); io.observe(el); });
+};
+function wayArtQC(){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 320 150"); s.setAttribute("aria-hidden","true");
+  s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 128h272"/><path d="M40 128V62h110v66M150 62h120v66"/><path d="M40 84h110M62 62v22M84 62v22M106 62v22M128 62v22"/><rect x="166" y="76" width="44" height="52"/><rect x="216" y="76" width="44" height="52"/><path d="M40 46l55-24 55 24"/></g>
+  <g fill="var(--bronze)"><circle class="coin" cx="250" cy="34" r="10"/><circle class="coin" cx="272" cy="34" r="10" style="animation-delay:.5s"/><circle class="coin" cx="294" cy="34" r="10" style="animation-delay:1s"/></g>`; return s; }
+function wayArtBlend(){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 320 150"); s.setAttribute("aria-hidden","true");
+  s.innerHTML=`<g fill="none" stroke="var(--oak)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 128h272"/>
+  ${[0,1,2].map(i=>`<g class="home" style="animation-delay:${i*.35}s"><rect x="${58+i*72}" y="40" width="60" height="88" fill="var(--rail)"/><path d="M${68+i*72} 56h14v16h-14zM${94+i*72} 56h14v16h-14zM${68+i*72} 86h14v16h-14zM${94+i*72} 86h14v42h-14z"/></g>`).join("")}
+  <path d="M58 40h204" stroke="var(--bronze)" stroke-width="5"/></g>`; return s; }
 
 /* ================= wiring into index.html ================= */
 const PORTAL_TABS={
@@ -697,6 +833,7 @@ window.portalTitle=function(k){
   return null;
 };
 window.portalActions=function(k,actions){
+  if(S.isOwner&&!S.preview&&k==="home") actions.append(h("button",{class:"btn ghost",onclick:()=>enterInvestorView("portfolio")},"Investor view"));
   if(isInvestorView()&&k==="portfolio") actions.append(h("button",{class:"btn ghost",onclick:howItWorks},"How it works"));
   if(!isInvestorView()&&k==="messages") actions.append(h("button",{class:"btn bronze",onclick:newThreadSheet},icon("plus"),"New message"));
 };
@@ -711,8 +848,12 @@ window.portalBoot=async function(sb,email,meRow){
   if(!S.isOwner){ let seen=null; try{ seen=localStorage.getItem("fa-hiw"); }catch(_){} if(!seen) setTimeout(howItWorks,600); }
 };
 /* the preview switch must fall back to a page both sides have */
-const _render=render;
+const _render=render; let lastTab=null, enterT=0;
 render=function(){ const inv=["portfolio","opps","opp","inv"], own=["home","pipeline","investors","person","followups","offerings"];
   if(isInvestorView()&&own.includes(tab)) tab="portfolio"; if(!isInvestorView()&&inv.includes(tab)&&tab!=="opp") tab="home";
-  _render(); const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
+  _render();
+  const main=document.getElementById("main");
+  if(S.isOwner&&S.preview&&main) main.prepend(h("div",{class:"previewbar"},h("span",null,h("b",{text:"Investor view. "}),"This is what your investors see. Nothing you do here is saved."),h("button",{class:"btn sm",onclick:leaveInvestorView},"Back to owner view")));
+  if(main&&tab!==lastTab){ lastTab=tab; main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); clearTimeout(enterT); enterT=setTimeout(()=>main.classList.remove("enter"),1400); }
+  const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
 boot();
