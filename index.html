@@ -624,11 +624,11 @@ const S = { phases:[], gates:[], draws:[], ledger:[], updates:[], project:null, 
   preview:false, docs:[], vault:[], assets:null, docQ:"", docCat:"", pledges:[], myPledge:null, raise:null, draftAmt:null, selPhase:null, drawFilter:"open", lq:"", lphase:"", lkind:"" };
 
 const TABS=[["overview","Overview","See where the project and your money stand today."],
-  ["raise","Commitments","Each investor chooses how much to put toward the $723K raise: $623K of construction and $100K of land partner payments. FatAtelier accepts each commitment, and everyone sees the total."],
+  ["raise","Commitments","The $723K raise: $623K of construction and the land partner’s first $100K. Everyone sees the total."],
   ["docs","Documents","Every agreement, deed, City letter and approval for the project, in one place. Open or download anything here."],
   ["design","Design","Renderings, the full drawing set and the presentation, so you can see exactly what is being built."],
   ["draws","Draw requests","Every release of investor capital starts here, and nothing moves until the investor approves it."],
-  ["budget","Budget","The $723K raise split into eight construction phases and the land partner’s two payments, with the bill of quantities behind every phase. A draw can never exceed what is left on its line."],
+  ["budget","Budget","The $723K raise in eight construction phases plus the land partner’s first $100K. A draw never exceeds its line."],
   ["ledger","Ledger","Every payment out of the project account, matched to a phase and an invoice."],
   ["updates","Updates","Progress from the site and the shop, written as it happens."],
   ["plan","Sale and profit","How investors are paid when the finished building sells: capital back first, then the profit is split."]];
@@ -956,6 +956,7 @@ async function saveDoc(d){
   try{ const r=await fetch(await signedUrl(d)); if(!r.ok) throw 0; const b=await r.blob(); await S.downloads.save({filename:d.fileName||(d.title+".pdf"),data:b}); }
   catch(e){ toast("Download didn’t start. Use Open instead."); }
 }
+const docsCommitted=()=>!!(typeof P!=="undefined"&&P.investments&&P.investments.some(i=>i.offering_id==="the-blend"&&["funding","active","paid_out"].includes(i.stage)));
 function vDocs(){
   if(!S.db) return [noDb()];
   const all=[...S.docs.map(d=>Object.assign({vis:"shared"},d)),...(dev()?S.vault.map(d=>Object.assign({vis:"private"},d)):[])];
@@ -973,7 +974,9 @@ function vDocs(){
       h("div",{style:"min-width:0;display:flex;flex-direction:column;gap:3px"},
         h("div",{class:"t",text:d.title}),
         h("div",{class:"m"},h("span",{text:fdate(d.date)}),d.size?h("span",{text:fsize(d.size)}):null,d.vis==="private"?h("span",{class:"lock",text:"Only you can see this"}):null),
-        d.note?h("div",{class:"small muted",text:d.note}):null),
+        d.note?h("div",{class:"small muted",text:d.note}):null,
+        dev()&&d.vis!=="private"?h("label",{class:"docshow"},h("span",{text:"Investors see it"}),h("select",{class:"pick sm","aria-label":"Who sees "+d.title,onchange:e=>save(()=>S.db.doc("docs/"+d.id).update({show:e.target.value}),"Saved")},
+          ...[["off","Off"],["before","Before they commit"],["after","After they commit"]].map(([v,l])=>h("option",{value:v,selected:(d.show||"off")===v},l)))):null),
       h("div",{class:"a"},
         img? h("button",{class:"btn ghost sm",onclick:async()=>{ try{ lightbox([{src:await signedUrl(d),t:d.title,d:d.note||d.category}],0); }catch(e){ toast("That image couldn’t be opened.","bad"); } }},"View") :
              h("button",{class:"btn ghost sm",onclick:()=>openDoc(d)},icon("ext"),"Open"),
@@ -983,9 +986,10 @@ function vDocs(){
     h("div",{class:"toolbar"},h("div",{class:"grow"},search,catSel),h("span",{class:"small muted",text:`${list.length} document${list.length===1?"":"s"}`})),
     groups.length? h("div",{class:"card"},...groups.map(([c,l])=>h("section",{class:"docgroup"},h("h4",{text:c}),...l.map(row)))) :
       all.length? empty("No documents match","Clear the search or pick another category.",h("button",{class:"btn ghost sm",onclick:()=>{S.docQ="";S.docCat="";render();}},"Clear filters")) :
+      !dev()&&!docsCommitted()? empty("Documents unlock after you commit","The offering terms are on the investment screen.",null) :
       empty("No documents yet","Agreements, deeds, City letters and approvals will appear here as FatAtelier adds them.",dev()&&S.assets?h("button",{class:"btn bronze sm",onclick:()=>docSheet()},icon("plus"),"Upload document"):null),
-    dev()? h("p",{class:"fine",text:"Upload PDFs, images or text files up to 20 MB each. Export Word files to PDF first. Mark anything sensitive “Only me” so it stays off the investors’ list."}) :
-      h("p",{class:"fine",text:"FatAtelier adds documents as the project moves. Anything you need that isn’t here, ask him for it."})];
+    dev()? h("p",{class:"fine",text:"Upload PDFs, images or text files up to 20 MB each. Export Word files to PDF first. New documents start hidden: choose “Before they commit” or “After they commit” on each one. Mark anything sensitive “Only me”."}) :
+      h("p",{class:"fine docs-lock",text:docsCommitted()?"We add documents as the project moves. Anything you need that isn’t here, just ask.":"More documents unlock after you commit."})];
 }
 function docDelete(d){
   const w=h("span",{style:"display:inline-flex;gap:6px"});
@@ -1017,7 +1021,7 @@ function docSheet(){
     err.textContent=""; go2.disabled=true; go2.textContent="Uploading…";
     try{
       const up=await S.assets.upload(file,{type:typeFor(file)});
-      const ok=await save(()=>S.db.collection(vis.value==="private"?"vault":"docs").add({title:title.value.trim(),category:cat.value,date:date.value,note:note.value.trim(),assetId:up.id,storagePath:up.id,contentType:up.contentType,size:up.sizeBytes,fileName:file.name,addedAt:new Date().toISOString()}),"Uploaded: "+title.value.trim());
+      const ok=await save(()=>S.db.collection(vis.value==="private"?"vault":"docs").add({title:title.value.trim(),category:cat.value,date:date.value,note:note.value.trim(),assetId:up.id,storagePath:up.id,contentType:up.contentType,size:up.sizeBytes,fileName:file.name,show:"off",addedAt:new Date().toISOString()}),"Uploaded: "+title.value.trim());
       if(ok) closeSheet(); else { go2.disabled=false; go2.textContent="Upload"; }
     }catch(e){
       const c=e&&e.code; go2.disabled=false; go2.textContent="Upload";
@@ -1031,7 +1035,7 @@ function docSheet(){
 /* ---------- MEDIA ---------- */
 const RENDERS=[
   {src:"img/front.jpg",t:"Bergen Street facade",d:"Curved balcony bands, garden-level entry and rear-loaded parking",big:true},
-  {src:"img/aerial.jpg",t:"From above",d:"Rooftop solar and the stair court between the two halves"},
+  {src:"img/aerial.jpg",t:"From above",d:"The stair court between the two halves"},
   {src:"img/kitchen.jpg",t:"Chef’s kitchen",d:"FatAtelier millwork and a stone island"},
   {src:"img/rear.jpg",t:"Rear facade",d:"Concept rendering of the garden side"},
   {src:"img/living.jpg",t:"Open living",d:"Full-floor plan"},
@@ -1081,9 +1085,9 @@ function vDesign(){
   const gal=h("div",{class:"gal"},...RENDERS.map((r,i)=>h("button",{class:r.big?"big":null,"aria-label":"Open "+r.t,onclick:()=>lightbox(RENDERS,i)},
     h("img",{src:M(r.src),alt:r.t,loading:i>2?"lazy":null}),h("figcaption",{text:r.t}))));
   const stack=h("div",{class:"stack"},
-    ...[["Rooftop","Solar array"],["Level 3","3BR full floor, every bedroom ensuite"],["Level 2","3BR full floor, every bedroom ensuite"],["Garden","2BR, partially sunken, at grade"]].map(([k,v])=>h("div",null,h("span",{text:k}),h("b",{text:v}))));
+    ...[["Rooftop","Roof terrace"],["Level 3","3BR full floor, every bedroom ensuite"],["Level 2","3BR full floor, every bedroom ensuite"],["Garden","2BR, partially sunken, at grade"]].map(([k,v])=>h("div",null,h("span",{text:k}),h("b",{text:v}))));
   const comply=h("div",{class:"comply"},
-    ...[["Lot area","3,949 SF, 3,500 SF required"],["Lot width","36′-0″, 35′ required"],["Lot depth","±105′-0″, 100′ required"],["Density","3 units, 3 permitted at this lot area"],["Height","3 stories, 3 stories or 40′ max"],["Parking","Rear-loaded, side or rear required"],["Sustainability","Solar, high-performance envelope, ENERGY STAR"]]
+    ...[["Lot area","3,949 SF, 3,500 SF required"],["Lot width","36′-0″, 35′ required"],["Lot depth","±105′-0″, 100′ required"],["Density","3 units, 3 permitted at this lot area"],["Height","3 stories, 3 stories or 40′ max"],["Parking","Rear-loaded, side or rear required"],["Envelope","High-performance, ENERGY STAR"]]
       .map(([k,v])=>h("div",null,h("span",{class:"k",text:k}),h("span",{text:v}),h("span",{class:"badge good",text:"Complies"}))));
   const plates=h("div",{class:"plates"},...PLATES.map((p,i)=>h("button",{class:"plate","aria-label":"Open plate "+(i+1)+", "+p.t,onclick:()=>lightbox(PLATES,i)},
     h("img",{src:M(p.src),alt:p.t,loading:"lazy"}),h("b",{text:`Plate ${String(i+1).padStart(2,"0")}  ${p.t}`}),h("span",{text:p.d}))));
@@ -1091,7 +1095,7 @@ function vDesign(){
     gal,
     h("div",{class:"cols c2"},
       h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Three homes, stacked"}),h("span",{class:"label",text:"Kitchens, closets, vanities and trim from FatAtelier’s own shop"})),stack,
-        h("p",{class:"fine",text:"High-performance envelope and rooftop solar. Wall panels are CNC-cut in the Newark shop and arrive on site ready to place."})),
+        h("p",{class:"fine",text:"Wall panels are CNC-cut in our Newark shop and arrive on site ready to place."})),
       h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Built as of right"}),h("span",{class:"label",text:"South Bergen Street Redevelopment Plan, MUNR district"})),comply,
         h("p",{class:"fine",text:"No zoning board hearing, plan amendment or variance. The City resolution aligns the deed with the plan already adopted."}))),
     h("div",{class:"card"},
@@ -1539,7 +1543,7 @@ function updatePlanResults(){
         h("ol",{class:"steps"},
           ...[["Selling costs",`${(R.sellRate*100).toFixed(1)}% for commission and transfer fees${P.price>P.mansionAt?", including the 1% NJ mansion tax the seller pays above $1M":""}`,R.sellCosts],
              ["Land partner",`Final payment under the signed agreement, which ends the claim`,R.landPaid],
-             ["Investors’ capital",`Every investor gets their full commitment back before anyone profits. This covers the $623K of construction and the $100K paid to the land partner during construction.`,R.invBack],
+             ["Investors’ capital",`Every investor gets their full commitment back before anyone profits. That covers $623K of construction and the land partner’s first $100K.`,R.invBack],
              ...(P.pref?[["Preferred return",`${P.pref}% a year on investor capital, paid before the split`,R.prefPaid]]:[]),
              ["Profit split",`${P.split}% to investors by commitment, ${100-P.split}% to FatAtelier. FatAtelier pays its own carrying costs out of its share.`,R.pool]]
           .map(([t,d,v])=>h("li",{class:v>0?"done":""},h("span",{class:"dot"},v>0?icon("check"):null),h("div",null,h("div",{class:"t",text:`${t}  ${usd(v)}`}),h("div",{class:"d",text:d})))))),
@@ -1551,12 +1555,12 @@ function updatePlanResults(){
       h("h3",{text:"Proposed investment terms"}),
       h("dl",{class:"terms"},
         h("dt",{text:"Vehicle"}),h("dd",{text:"The Blend project LLC (to be formed), which will hold title and sell the building"}),
-        h("dt",{text:"Investors"}),h("dd",{text:`Members of the LLC who contribute ${usdK(P.principal)} all in: $623K of construction and $100K of land partner payments during construction. Each investor’s share follows the amount they commit.`}),
+        h("dt",{text:"Investors"}),h("dd",{text:`Members of the LLC who contribute ${usdK(P.principal)} all in: $623K of construction and the land partner’s first $100K (of $200K in all). Each investor’s share follows the amount they commit.`}),
         h("dt",{text:"Developer"}),h("dd",{text:"FatAtelier is managing member: design, fabrication and construction, with no design, fabrication or GC fee charged to the project"}),
         h("dt",{text:"Exit"}),h("dd",{text:"The building is listed for sale at completion and the LLC winds up after closing"}),
         h("dt",{text:"Payment order"}),h("dd",{text:`Selling costs, land partner, investor capital${P.pref?", preferred return":""}, then profit ${P.split}/${100-P.split}. FatAtelier’s carrying costs (about ${usdK(P.carry)}) are paid by FatAtelier and recovered only from its share.`}),
         h("dt",{text:"Oversight"}),h("dd",{text:"Investors approve every draw from the LLC account and see every receipt on this page"}),
-        h("dt",{text:"Land partner"}),h("dd",{text:`$50K at permit and $50K after rough-in inspections, paid from investor capital as draws; ${usdK(P.galoFinal)} from the sale, after which the claim ends`})),
+        h("dt",{text:"Land partner"}),h("dd",{text:`$200K in all under the signed JV: $50K at permit and $50K after rough-in (from the raise), then ${usdK(P.galoFinal)} at sale, which ends the claim`})),
       h("p",{class:"fine",text:"Draft for discussion. This is not an offer of securities or legal advice. Final terms belong in the LLC operating agreement, reviewed by each party’s counsel."})));
 }
 

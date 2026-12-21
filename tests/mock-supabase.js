@@ -16,12 +16,13 @@
       {collection:"project",id:"main",data:{loanAmount:723000,contingency:41000,constructionBudget:623000,landPartnerDuringConstruction:100000}},
       {collection:"updates",id:"u1",data:{title:"Investor room opened",date:"2026-10-24",body:"This page tracks the raise for The Blend."}},
       {collection:"updates",id:"u2",data:{title:"7% contingency added to the budget",date:"2026-10-25",body:"FatAtelier has added a 7% construction contingency."}},
-      {collection:"docs",id:"presentation",data:{title:"The Blend design presentation",category:"Design and drawings",date:"2026-07-22",path:"files/The-Blend-Presentation.pdf"}}],
+      {collection:"docs",id:"presentation",data:{title:"The Blend design presentation",category:"Design and drawings",date:"2026-07-22",path:"files/The-Blend-Presentation.pdf",show:"after"}},
+      {collection:"docs",id:"galo-agreement",data:{title:"Joint Venture Agreement, 686–688 Bergen (signed and notarized, Oct 19, 2026)",category:"Agreements",date:"2026-10-19",storagePath:"agreements/JV.pdf",show:"off"}}],
     inv_offerings:[
       {id:"quick-capital",brand:"xtrim",name:"Quick Capital",kind:"quick_capital",company:"Xtrim Cabinets and FatAtelier",pitch:"A 6-month loan to the business behind Xtrim Cabinets and FatAtelier that pays you every month.",raise:null,minimum:10000,rate:0.12,term_months:6,pays:"Every month: $100 for every $10,000",status:"open",show_commitments:false,attorney_reviewed:false,sort:1,
         details:{what:"A loan to the business behind Xtrim Cabinets and FatAtelier",term:"6 months, renewing every 6 months until either side stops",money_back:"At the end of any 6-month term, or early after month 3 if FatAtelier chooses",security:"None: the business's promise to pay",where:"You wire to the FatAtelier business account",about:"Xtrim Cabinets is our cabinet brand. Quick Capital lends to the business behind both.",risks:["This is an unsecured loan to a small business, not a bank deposit.","Payments could be late or stop, and you could lose some or all of your money."],why:["One Newark team designs, makes and builds.","Made in our own 10,000 sq ft shop at 115 Hanford St."]}},
       {id:"the-blend",brand:"fatatelier",name:"The Blend",kind:"property",company:"The Blend project LLC",pitch:"Three homes at 686–688 Bergen Street, Newark, designed, made and built by FatAtelier. A 12-month loan to the project's own LLC.",raise:600000,minimum:25000,rate:0.12,term_months:12,pays:"12% a year, paid at sale: $10,000 becomes $11,200",status:"open",show_commitments:true,attorney_reviewed:false,sort:2,
-        details:{what:"A loan to The Blend's own project LLC",term:"12 months, repaid at sale or refinance",money_back:"At sale or refinance",security:"The project, and if you choose, a recorded second mortgage",where:"You wire to the project LLC's own bank account",phase:1,next:"Building permit",next_date:"2027-02-15",about:"Three homes on Bergen Street.",sensitivity:"If the price moves: at $1,100,000 about $190,000 is left.",risks:["This is a loan to a single construction project.","Your money is tied up until the homes sell."],why:["One firm, drawing to keys.","Your money stays in the project."]}}],
+        details:{what:"A loan to The Blend's own project LLC",term:"12 months, repaid at sale or refinance",money_back:"At sale or refinance",security:"The project, and if you choose, a recorded second mortgage",where:"You wire to the project LLC's own bank account",phase:1,next:"Construction starts mid-February 2027",status_line:"Permits in progress · Construction starts mid-February 2027",about:"Three homes on Bergen Street.",sensitivity:"If the price moves: at $1,100,000 about $190,000 is left.",risks:["This is a loan to a single construction project.","Your money is tied up until the homes sell."],why:["One firm, drawing to keys.","Your money stays in the project."]}}],
     inv_access:[["josephappeah@gmail.com","brand:xtrim"],["josephappeah@gmail.com","brand:fatatelier"],["josephappeah@gmail.com","quick-capital"],["josephappeah@gmail.com","the-blend"],["josephappeah@gmail.com","next-project"],
       ["damilola.a@xtrimcabinets.com","brand:xtrim"],["damilola.a@xtrimcabinets.com","brand:fatatelier"],["damilola.a@xtrimcabinets.com","quick-capital"],["damilola.a@xtrimcabinets.com","the-blend"]].map(([email,scope])=>({email,scope})),
     inv_settings:[{key:"qc_limit",value:150000}],
@@ -41,11 +42,13 @@
     if(t==="inv_investments"||t==="inv_messages") return r.email===EMAIL; if(t==="inv_introductions") return r.introduced_by===EMAIL;
     if(t==="inv_touches") return false; if(t==="members") return r.email===EMAIL; if(t==="inv_offerings") return canSee(r.id);
     if(t==="inv_access") return r.email===EMAIL; if(t==="inv_settings") return false;
-    if(t==="records"&&["phases","gates","draws","ledger","updates","project","docs"].includes(r.collection)) return canSee("the-blend"); return true; };
+    if(t==="records"&&r.collection==="docs") return isOwner||(canSee("the-blend")&&((r.data.show||"off")==="before"||((r.data.show||"off")==="after"&&db.inv_investments.some(i=>i.email===EMAIL&&i.offering_id==="the-blend"&&["funding","active","paid_out"].includes(i.stage)))));
+    if(t==="records"&&["phases","gates","draws","ledger","updates","project"].includes(r.collection)) return canSee("the-blend"); return true; };
   function canSee(oid){ if(isOwner) return true; if(!member) return false; const o=db.inv_offerings.find(x=>x.id===oid); if(!o) return false;
     if(db.inv_investments.some(i=>i.offering_id===oid&&i.email===EMAIL)) return true;
     const has=s=>db.inv_access.some(a=>a.email===EMAIL&&a.scope===s); return o.status!=="draft"&&has("brand:"+o.brand)&&has(o.id); }
   let uid=100; const id=()=>"x"+(uid++);
+  if(/[?&]committed=1/.test(location.search)) db.inv_investments.forEach(i=>{ if(i.email==="josephappeah@gmail.com"&&i.offering_id==="the-blend") i.stage="funding"; });
   window.__mockdb=db; window.__calls=[];
   function q(table){ const st={table,filters:[],ord:null,lim:null,op:"select",payload:null,ret:false};
     const run=()=>{ const rows=db[table]||(db[table]=[]); const match=r=>st.filters.every(([c,v])=>r[c]===v);

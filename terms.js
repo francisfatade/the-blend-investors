@@ -17,7 +17,7 @@
     /* Calculator settings. Stored per offering in details.calc so the owner can change them; these are the fall-backs. */
     calcDefaults(kind){ return kind==="quick_capital"
       ? {model:"sales_share",min_amt:5000,max_amt:100000,step:1000,default_amt:10000,min_pct:0.0075,share_pct:0.0005,cap_pct:0.015,
-         sales_avg:82000,sales_slow:50000,sales_strong:150000,first_payment_delay_days:60,period_days:30}
+         sales_avg:150000,sales_slow:82000,sales_strong:200000,first_payment_delay_days:60,period_days:30}
       : {min_amt:10000,max_amt:150000,step:5000,default_amt:50000}; },
     /* Monthly interest rate on the balance still owed: min_pct, plus share_pct of the month's sales for every $10,000
        owed, never more than cap_pct. At $82,000 of sales: 0.75% + 0.41% = 1.16% a month. */
@@ -39,7 +39,7 @@
       const S=r=>T.qcSchedule(a,r,c,months,start), min=S(rMin), avg=S(rAvg), max=S(rMax);
       return {months,n:min.n,delay:c.first_payment_delay_days,rate:{min:rMin,avg:rAvg,slow:rSlow,strong:rStrong,max:rMax},
         min,avg,max,slow:S(rSlow),strong:S(rStrong),totMin:min.total,totAvg:avg.total,totMax:max.total,
-        firstMin:min.rows[0].payment,firstAvg:avg.rows[0].payment,lastMin:min.rows[min.n-1].payment,
+        firstMin:min.rows[0].payment,firstAvg:avg.rows[0].payment,firstMax:max.rows[0].payment,lastMin:min.rows[min.n-1].payment,
         yrMin:rMin*12,yrAvg:rAvg*12,yrMax:rMax*12}; },
     /* Loan paid at the end: simple interest. $50,000 at 12% for 12 months becomes $56,000. */
     atTerm(amount, rate, months){ return (amount||0)*(1+(rate||0)*(months||0)/12); },

@@ -129,11 +129,18 @@ function phaseRail(o){
     h("div",{class:"prail-lbl"},...PHASE_RAIL.map((p,k)=>h("span",{class:k===i?"now":"",text:p}))),
     det(o).next?h("div",{class:"small muted",text:"Next: "+det(o).next+(det(o).next_date?" · "+fdate(det(o).next_date):"")}):null);
 }
+/* Quick Capital rounds: each investment is its own round with its own schedule */
+function qcRoundNo(i){ const mine=P.investments.filter(x=>x.offering_id===i.offering_id&&x.email===i.email&&!["declined","withdrawn"].includes(x.stage)).sort((a,b)=>(a.created_at||"").localeCompare(b.created_at||"")); return mine.findIndex(x=>x.id===i.id)+1||1; }
+function qcPlan(i,o){ const c=Object.assign({},calcCfg(o),(i&&i.terms&&i.terms.calc)||{}); return TERMS.qcCalc(+(i&&(i.funded||i.amount))||10000,c,o.term_months||6,(i&&i.funded_at)||today()); }
 function termRail(inv,o){
+  if(qcSales(o)){ const r=qcPlan(inv,o), rows=r.min.rows, t=today(), funded=!!(inv&&inv.funded_at);
+    const done=funded?rows.filter(x=>x.date<=t).length:0, next=rows.find(x=>x.date>t);
+    return h("div",{class:"prail"},h("div",{class:"prail-bar"},...rows.map((_,k)=>h("i",{class:k<done?"done":k===done&&funded?"now":""}))),
+      h("div",{class:"small muted",text:funded?(next?`Payment ${done+1} of ${rows.length} on ${fdate(next.date)}`:"All payments made · round complete"):`${rows.length} payments, starting ${r.delay} days after you invest · ends with the last payment`})); }
   const months=+(inv&&inv.terms&&inv.terms.term_months)||o.term_months||6; const pos=TERMS.position(inv,o,today());
   const done=inv&&inv.funded_at?Math.min(months,Math.max(0,pos.monthNo-1)):0;
   return h("div",{class:"prail"},h("div",{class:"prail-bar"},...Array.from({length:months},(_,k)=>h("i",{class:k<done?"done":k===done&&inv&&inv.funded_at?"now":""}))),
-    h("div",{class:"small muted",text:inv&&inv.funded_at?`Month ${Math.min(months,done+1)} of ${months} · next payment ${fdate(pos.nextPay)}`:`${months}-month term, renews every ${months} months`}));
+    h("div",{class:"small muted",text:inv&&inv.funded_at?`Month ${Math.min(months,done+1)} of ${months} · next payment ${fdate(pos.nextPay)}`:`${months}-month term`}));
 }
 function art(o,cls){
   if(o.kind==="property") return h("div",{class:"art "+(cls||"")},h("img",{src:IMG("front"),decoding:"async",alt:"Rendering of "+o.name,loading:"lazy"}));
@@ -164,11 +171,11 @@ function vPortfolio(){
   const cards=pos.length? h("div",{class:"invcards"},...pos.map(({i,o,p})=>h("button",{class:"invcard",onclick:()=>{P.inv=i.id;go("inv");}},
       art(o,"sm"),
       h("div",{class:"ic-body"},
-        h("div",{class:"card-head"},h("h3",{text:o.name}),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
+        h("div",{class:"card-head"},h("h3",{text:o.kind==="quick_capital"?o.name+" · Round "+qcRoundNo(i):o.name}),h("span",{style:"display:flex;gap:6px"},termsChip(o),stageChip(i.stage))),
         o.kind==="property"?phaseRail(o):termRail(i,o),
         h("div",{class:"kv2"},h("div",null,h("span",{class:"label",text:i.funded?"Your capital":"You plan to invest"}),h("b",{text:usd(i.funded||i.amount)})),
           h("div",null,h("span",{class:"label",text:"Earned to date"}),h("b",{text:usd(p.earned)})),
-          h("div",null,h("span",{class:"label",text:i.stage==="active"?(p.qc?"Next payment":"Matures"):"Next step"}),h("b",{text:i.stage==="active"?(p.qc?fdate(p.nextPay):fdate(p.maturity)):nextStepText(i)})))))))
+          h("div",null,h("span",{class:"label",text:i.stage==="active"?(p.qc?"Next payment":"Matures"):"Next step"}),h("b",{text:i.stage==="active"?(qcSales(o)?((qcPlan(i,o).min.rows.find(x=>x.date>today())||{}).date?fdate(qcPlan(i,o).min.rows.find(x=>x.date>today()).date):"Complete"):p.qc?fdate(p.nextPay):fdate(p.maturity)):nextStepText(i)})))))))
     : empty("No investments yet","Choose one of the two ways to invest. Nothing is owed until you sign the attorney’s papers and send money.",h("button",{class:"btn bronze",onclick:()=>go("opps")},"See the two ways to invest"));
   const ups=[...(S.updates||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,3);
   return [figs, needs, h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investments"}),pos.length?h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"Invest more"):null),cards),
@@ -217,37 +224,51 @@ const WHY=[["One firm, no markups","FatAtelier is the architect, the fabricator 
   ["You see every dollar","Portfolio, build phase, draws, ledger, what’s earned and what’s paid, all in one place, without asking."]];
 const BRANDS={xtrim:{name:"Xtrim Cabinets",kicker:"Working capital",img:"cld:xtrim/01_hero"},fatatelier:{name:"FatAtelier",kicker:"Projects",img:"front"}};
 const QC_WORDS="Short-term working capital for jobs in production. Your money pays for materials and production up front, and we pay you back as our customers pay us, starting 60 days after you invest.";
+/* One choice per screen: Opportunities -> Xtrim Cabinets (Quick Capital) or FatAtelier -> its projects -> one project */
+const brandOf=o=>o.brand||(o.kind==="quick_capital"?"xtrim":"fatatelier");
+function oppList(){ const own=S.isOwner&&!S.preview; return P.offerings.filter(o=>own?true:o.status!=="draft"); }
+function openBrand(k){ const l=oppList().filter(o=>brandOf(o)===k&&o.status!=="coming_soon");
+  if(k==="xtrim"&&l.length===1){ P.opp=l[0].id; go("opp"); } else { P.brand=k; go("projects"); } }
+/* back + quick access to every open option */
+function oppNav(back,cur){
+  const l=oppList().filter(o=>o.status!=="coming_soon");
+  const pill=(t,on,fn)=>h("button",{type:"button",class:"qpill"+(on?" on":""),"aria-current":on?"page":null,onclick:fn},t);
+  return h("nav",{class:"oppnav","aria-label":"Investment options"},
+    h("button",{type:"button",class:"btn ghost sm back",onclick:back[1]},"← "+back[0]),
+    h("div",{class:"qpills"},...l.map(o=>pill(brandOf(o)==="xtrim"?"Xtrim Cabinets":o.name,cur===o.id,()=>{P.opp=o.id;go("opp");})),
+      l.some(o=>brandOf(o)==="fatatelier")?pill("All FatAtelier projects",cur==="fatatelier",()=>{P.brand="fatatelier";go("projects");}):null));
+}
 function vOpps(){
   if(!P.loaded) return noDb();
-  const own=S.isOwner&&!S.preview;
-  const list=P.offerings.filter(o=>own?true:o.status!=="draft");
-  const reviewed=list.some(o=>o.attorney_reviewed);
-  const by=b=>list.filter(o=>(o.brand||(o.kind==="quick_capital"?"xtrim":"fatatelier"))===b);
-  const xt=by("xtrim"), fa=by("fatatelier");
+  const list=oppList(), xt=list.filter(o=>brandOf(o)==="xtrim"), fa=list.filter(o=>brandOf(o)==="fatatelier");
+  const live=fa.filter(o=>o.status!=="coming_soon");
+  const qc=xt.find(o=>o.kind==="quick_capital");
+  const choice=(k,kick,name,line,img)=>h("button",{type:"button",class:"choice "+k,onclick:()=>openBrand(k)},
+    h("img",{src:IMG(img,1400),alt:"",loading:"lazy",decoding:"async"}),
+    h("span",{class:"choice-t"},h("span",{class:"choice-k",text:kick}),
+      k==="xtrim"?h("span",{class:"choice-n"},xLogoImg(44,true),h("span",{class:"vh",text:name})):h("span",{class:"choice-n",text:name}),
+      h("span",{class:"choice-l",text:line}),h("span",{class:"choice-go",text:"See it →"})));
+  return [h("section",{class:"opp-hero"},h("h2",{text:"Build with us. Get paid as we deliver."}),h("p",{class:"muted",style:"margin:0",text:"Two ways in. Pick one."})),
+    (xt.length||fa.length)?h("div",{class:"choices"},
+      xt.length?choice("xtrim","Short-term loan","Xtrim Cabinets",qc?headline(qc):"Working capital","cld:xtrim/01_hero"):null,
+      fa.length?choice("fatatelier","Projects","FatAtelier",live.length?live.map(o=>o.name).join(" · ")+" · Open now":"Coming soon","front"):null)
+      :empty("Nothing open for you yet","We’ll let you know when an opportunity opens for you."),
+    h("p",{class:"fine",text:"Private offering, shared with you personally. Nothing here is an offer to sell securities; investments are made only through the signed documents."})];
+}
+function vProjects(){
+  if(!P.loaded) return noDb();
+  const k=P.brand||"fatatelier", fa=oppList().filter(o=>brandOf(o)===k);
   const live=fa.filter(o=>o.status!=="coming_soon"), soon=fa.filter(o=>o.status==="coming_soon");
-  const brandHead=(k,sub)=>h("div",{class:"brand-head"},h("span",{class:"brand-k",text:BRANDS[k].kicker}),(k==="xtrim"?h("h3",{class:"brand-n brand-logo"},xLogoImg(50),h("span",{class:"vh",text:BRANDS[k].name})):h("h3",{class:"brand-n",text:BRANDS[k].name})),sub?h("p",{class:"muted",style:"margin:0",text:sub}):null);
-  const xPanel=xt.length?h("section",{class:"brand xtrim"},
-      h("div",{class:"brand-ph"},h("img",{src:IMG(BRANDS.xtrim.img,1000),alt:"Xtrim Cabinets kitchen, made in our Newark shop",loading:"lazy",decoding:"async"})),
-      h("div",{class:"brand-b"},brandHead("xtrim","Kitchens, vanities and closets, made in our own Newark shop."),
-        ...xt.map(o=>h("div",{class:"brand-offer"},h("div",{class:"card-head"},h("h4",{text:o.name}),statusChip(o)),
-          h("p",{style:"margin:0",text:o.kind==="quick_capital"?QC_WORDS:o.pitch}),h("div",{class:"headline",text:headline(o)}),
-          h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>{P.opp=o.id;go("opp");}},"See details and try an amount"))))):null;
-  const fPanel=fa.length?h("section",{class:"brand fatatelier"},
-      h("div",{class:"brand-ph"},h("img",{src:IMG(BRANDS.fatatelier.img,1000),alt:"The Blend, 686–688 Bergen Street, Newark",loading:"lazy",decoding:"async"})),
-      h("div",{class:"brand-b"},brandHead("fatatelier","Architecture, fabrication and building, from the first drawing to the keys."),
-        ...live.map(o=>h("div",{class:"brand-offer"},h("div",{class:"card-head"},h("h4",{text:o.name}),statusChip(o)),
-          h("p",{style:"margin:0",text:o.pitch}),h("div",{class:"headline",text:headline(o)}),
-          h("button",{class:"btn bronze",style:"align-self:flex-start",onclick:()=>{P.opp=o.id;go("opp");}},"See details and try an amount"))),
-        h("div",{class:"soon"},h("span",{class:"label",text:"Coming soon"}),
-          soon.length?h("ul",{class:"soon-list"},...soon.map(o=>h("li",null,h("b",{text:o.name}),o.pitch?h("span",{class:"small muted",text:o.pitch}):null))):
-            h("p",{class:"small muted",style:"margin:0",text:"More FatAtelier projects will open here. We’ll let you know when one does."})))):null;
-  return [h("section",{class:"opp-hero"},h("h2",{text:"Build with us. Get paid as we deliver."}),
-      h("p",{class:"muted",style:"margin:0",text:"Two ways in: working capital for Xtrim Cabinets’ jobs in production, or FatAtelier’s projects. Join one, or more than one."})),
-    h("div",{class:"note-line",text:"Private offering, shared with you personally. Please don’t forward this page or its figures."}),
-    (xPanel||fPanel)?h("div",{class:"brands"},xPanel,fPanel):empty("Nothing open for you yet","We’ll let you know when an opportunity opens for you."),
-    (reviewed||own)?whyBand(reviewed):null,
-    compareCard(),
-    h("p",{class:"fine",text:"Nothing here is an offer to sell securities. Investments are made only through the signed documents."})];
+  const row=o=>h("button",{type:"button",class:"projrow",onclick:()=>{P.opp=o.id;go("opp");}},
+    h("img",{src:IMG(o.id==="the-blend"?"front":(det(o).img||"aerial"),900),alt:"",loading:"lazy"}),
+    h("span",{class:"pr-t"},statusChip(o),h("b",{text:o.name}),h("span",{class:"muted",text:det(o).status_line||det(o).address||""}),h("span",{class:"pr-n",text:headline(o)})),
+    h("span",{class:"choice-go",text:"→"}));
+  return [oppNav(["Both ways to invest",()=>go("opps")],"fatatelier"),
+    h("section",{class:"opp-hero"},h("h2",{text:"FatAtelier projects"}),h("p",{class:"muted",style:"margin:0",text:"Drawing to keys, by one team. Pick a project."})),
+    live.length?h("div",{class:"projlist"},...live.map(row)):null,
+    h("div",{class:"soon"},h("span",{class:"label",text:"Coming soon"}),
+      soon.length?h("ul",{class:"soon-list"},...soon.map(o=>h("li",null,h("b",{text:o.name}),o.pitch?h("span",{class:"small muted",text:o.pitch}):null))):
+        h("p",{class:"small muted",style:"margin:0",text:"More projects will open here. We’ll let you know."}))];
 }
 function oppCard(o){
   return h("article",{class:"opp"},art(o),
@@ -277,32 +298,38 @@ function compareCard(){
 /* ---------- opportunity detail ---------- */
 function vOpp(){
   const o=P.offerings.find(x=>x.id===P.opp); if(!o) return vOpps();
-  const d=det(o); const mineInv=P.investments.find(i=>i.offering_id===o.id&&i.email===me()&&OPEN_STAGES.includes(i.stage));
-  const calcEl=calcPanel(o);
-  const sec=(t,...k)=>h("section",{class:"card"},h("h3",{text:t}),...k);
+  const d=det(o), qc=o.kind==="quick_capital", brand=brandOf(o);
+  const mine=P.investments.filter(i=>i.offering_id===o.id&&i.email===me()&&OPEN_STAGES.includes(i.stage));
+  const open=o.status==="open"||o.status==="closing";
+  const sec=(t,...k)=>h("section",{class:"dsec"},h("h4",{text:t}),...k);
   const terms=[["What it is",d.what],["Term",d.term],["How it pays",paysText(o)],["Money back",d.money_back],["Security",d.security],["Where your money goes",d.where]].filter(x=>x[1]);
-  const docs=(o.id==="the-blend"?(S.docs||[]):[]);
-  return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"← All opportunities")),
-    h("div",{class:"opphero"},art(o,"hero"),h("div",{class:"opphero-t"},h("span",{class:"label",text:o.company}),h("h2",{class:"oh",text:o.name}),h("p",{class:"muted",style:"margin:0",text:o.kind==="quick_capital"?QC_WORDS:o.pitch}),statusChip(o))),
-    h("div",{class:"figs figs4"},fig("Raise",o.raise?usdK(o.raise):"Ongoing",o.raise?"Total for this offering":"No fixed total"),fig("Minimum",usdK(o.minimum),"Per investor"),
-      qcSales(o)?fig("Back in "+o.term_months+" months",usd(TERMS.qcCalc(10000,calcCfg(o)).totMin)+" to "+usd(TERMS.qcCalc(10000,calcCfg(o)).totMax),"Per $10,000, paid as you go",true):fig("Target return",ratePct(o.rate)+" a year",o.kind==="quick_capital"?usd(TERMS.monthly(10000,o.rate))+" a month per $10,000":"Simple interest, paid at sale",true),fig("Term",o.term_months+" months",o.kind==="quick_capital"?"Renews until either side stops":"Repaid at sale or refi")),
-    h("div",{class:"cols hero"},
-      h("div",{style:"display:flex;flex-direction:column;gap:22px;min-width:0"},
-        sec("The project",h("p",{style:"margin:0;line-height:1.6",text:d.about||o.pitch}),o.id==="the-blend"?h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>go("design")},"See the drawings and renderings"):null),
-        sec("Plan and timeline",o.kind==="property"?phaseRail(o):termRail(null,o)),
-        sec("Terms",h("dl",{class:"terms"},...terms.flatMap(([k,v])=>[h("dt",{text:k}),h("dd",{text:v})]))),
-        sec("Risks",h("ul",{class:"risks"},...(d.risks||[]).map(r=>h("li",{text:r})))),
-        sec("Documents",docs.length?h("div",{class:"small",text:`${docs.length} project document(s) are in Documents.`}):null,
-          h("p",{class:"muted",style:"margin:0",text:"The attorney-prepared papers (term sheet, subscription agreement and note) appear here and in your Documents before anyone signs."}),
-          o.id==="the-blend"?h("button",{class:"btn ghost sm",style:"align-self:flex-start",onclick:()=>go("docs")},"Open Documents"):null)),
-      h("div",{class:"rightcol"},
-        h("section",{class:"card raised calc-card"},h("h3",{text:"Try an amount"}),h("p",{class:"muted",style:"margin:0",text:paysText(o)}),calcEl),
-        (o.attorney_reviewed||(S.isOwner&&!S.preview))&&(d.why||[]).length?sec("Why FatAtelier",!o.attorney_reviewed?chip("Hidden from investors until attorney reviewed","warn"):null,h("ul",{class:"why2"},...(d.why||[]).map(r=>h("li",{text:r})))):null,
-        sec("Questions?",h("p",{class:"muted",style:"margin:0",text:"Talk it through with us before you decide. Nothing is owed until you sign the papers and send money."}),
-          h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn ghost sm",href:"tel:"+CONTACT.tel},"Call "+CONTACT.phone),h("button",{class:"btn ghost sm",onclick:()=>{P.topic=me()+"|"+o.id;go("messages");}},"Send a message"))))),
-    h("div",{class:"stickybar"},h("div",null,h("b",{text:o.name}),h("span",{class:"small muted",text:headline(o)})),
-      mineInv?h("button",{class:"btn bronze",onclick:()=>{P.inv=mineInv.id;go("inv");}},"See your progress"):
-      o.status==="open"||o.status==="closing"?h("button",{class:"btn bronze",onclick:()=>interestSheet(o)},"I’m interested"):chip("Not taking interest now",""))];
+  const q=qcSales(o)?TERMS.qcCalc(10000,calcCfg(o)):null;
+  const key=q?[usd(q.totMin)+" – "+usd(q.totMax),"back on $10,000, in "+q.n+" payments from day "+q.delay]:[ratePct(o.rate)+" a year",headline(o)];
+  const line=qc?QC_WORDS:(d.status_line||o.pitch);
+  const alloc=+d.allocation_left>0?"Limited allocation · "+usdK(+d.allocation_left)+" left":"";
+  const urgency=[alloc,o.kind==="property"&&d.next?d.next:""].filter(Boolean).join(" · ");
+  const back=brand==="fatatelier"?["FatAtelier projects",()=>{P.brand="fatatelier";go("projects");}]:["Both ways to invest",()=>go("opps")];
+  const rounds=qc&&mine.length?h("section",{class:"card rounds"},h("h3",{text:"Your rounds"}),
+      ...mine.map(i=>h("button",{type:"button",class:"round",onclick:()=>{P.inv=i.id;go("inv");}},h("b",{text:"Round "+qcRoundNo(i)}),h("span",{text:usd(i.funded||i.amount)}),stageChip(i.stage),termRail(i,o)))):null;
+  const cta=qc?(open?h("button",{class:"btn bronze big",onclick:()=>interestSheet(o)},mine.length?"Start another round":"Invest"):chip("Not taking new rounds now","")):
+    mine.length?h("button",{class:"btn bronze big",onclick:()=>{P.inv=mine[0].id;go("inv");}},"See your progress"):
+    open?h("button",{class:"btn bronze big",onclick:()=>interestSheet(o)},"Invest"):chip("Not taking interest now","");
+  return [oppNav(back,o.id),
+    h("section",{class:"ohero"},art(o,"hero"),h("div",{class:"ohero-t"},
+      h("span",{class:"label",text:brand==="xtrim"?"Xtrim Cabinets · Short-term loan":"FatAtelier · Project"}),h("h2",{class:"oh",text:o.name}),h("p",{class:"oline",text:line}),statusChip(o))),
+    h("div",{class:"keyfig"},h("b",{text:key[0]}),h("span",{text:key[1]})),
+    h("section",{class:"card raised calc-card"},h("h3",{text:"Try an amount"}),calcPanel(o),
+      qc?h("p",{class:"small muted rounds-note",style:"margin:0",text:"You can start another round at any time; each one pays back on its own schedule."}):null),
+    rounds,
+    h("details",{class:"more"},h("summary",null,"See details"),
+      sec("About",h("p",{text:d.about||o.pitch}),o.id==="the-blend"?h("button",{class:"btn ghost sm",onclick:()=>go("design")},"See the drawings"):null),
+      sec("Plan",o.kind==="property"?phaseRail(o):termRail(null,o)),
+      sec("Terms",h("dl",{class:"terms"},...terms.flatMap(([k,v])=>[h("dt",{text:k}),h("dd",{text:v})]))),
+      sec("Risks",h("ul",{class:"risks"},...(d.risks||[]).map(r=>h("li",{text:r})))),
+      sec("Documents",h("p",{class:"muted",text:o.id==="the-blend"&&typeof docsCommitted==="function"&&docsCommitted()?"Your project documents are in Documents.":"The terms and the agreement you sign come to you before you commit. Project documents unlock after you commit."}),
+        o.id==="the-blend"&&typeof docsCommitted==="function"&&docsCommitted()?h("button",{class:"btn ghost sm",onclick:()=>go("docs")},"Open Documents"):null),
+      sec("Questions",h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},h("a",{class:"btn ghost sm",href:"tel:"+CONTACT.tel},"Call "+CONTACT.phone),h("button",{class:"btn ghost sm",onclick:()=>{P.topic=me()+"|"+o.id;go("messages");}},"Send a message")))),
+    h("div",{class:"stickybar"},h("div",null,h("b",{text:o.name}),h("span",{class:"small muted",text:urgency||headline(o)})),cta)];
 }
 /* ---- Investment calculator: slider + typed amount. Settings live in offering.details.calc (owner-editable). ---- */
 const calcCfg = o => { const c=Object.assign(TERMS.calcDefaults(o.kind),(det(o).calc)||{}); c.min_amt=Math.max(+c.min_amt||0,+o.minimum||0); c.max_amt=Math.max(c.min_amt,+c.max_amt||c.min_amt); c.default_amt=Math.min(c.max_amt,Math.max(c.min_amt,+c.default_amt||c.min_amt)); return c; };
@@ -329,23 +356,18 @@ function calcPanel(o){
       out.replaceChildren(
         h("div",{class:"calc-big"},h("span",{class:"label",text:"Total back, at our average sales"}),h("b",{text:usd(r.totAvg)}),
           h("span",{class:"small muted",text:`At least ${usd(r.totMin)}. At most ${usd(r.totMax)}.`})),
-        h("div",{class:"ret"},
-          row("First payment",fdate(r.min.rows[0].date)),
-          row("First payment, at the minimum",usd(r.firstMin)),
-          row("First payment, at average sales",usd(r.firstAvg)),
-          row(`Then ${W[r.n-1]||r.n-1} more, down to`,usd(r.lastMin))),
-        sch,
-        h("p",{class:"small",style:"margin:0",text:`Interest on what you’re still owed: ${pctx(r.yrMin)} a year at the minimum, ${pctx(r.yrAvg)} at average sales, ${pctx(r.yrMax)} at most.`}),
-        h("p",{class:"fine",text:`Each payment returns part of your money plus interest on what’s still owed: ${pctx(c.min_pct,2)} a month, plus ${pctx(c.share_pct,2)} of that month’s sales for every $10,000 owed, up to ${pctx(c.cap_pct,2)}. A slow month (${usdK(c.sales_slow)}) pays ${pctx(r.rate.slow,2)}; a strong one (${usdK(c.sales_strong)}) ${pctx(r.rate.strong,2)}. Dates assume you invest today.`}));
+        h("div",{class:"ret"},row("First payment",fdate(r.min.rows[0].date)+" · "+usd(r.firstMin)+"–"+usd(r.firstMax||r.firstAvg))),
+        h("details",{class:"calc-more"},h("summary",null,"Payment schedule"),sch,
+          h("p",{class:"small",style:"margin:0",text:`Interest on what you’re still owed: ${pctx(r.yrMin)} a year at the minimum, ${pctx(r.yrAvg)} at average sales, ${pctx(r.yrMax)} at most.`}),
+          h("p",{class:"fine",text:`Each payment returns part of your money plus interest on what’s still owed: ${pctx(c.min_pct,2)} a month, plus ${pctx(c.share_pct,3)} of that month’s sales for every $10,000 owed, up to ${pctx(c.cap_pct,2)}. A slow month (${usdK(c.sales_slow)}) pays ${pctx(r.rate.slow,2)}; average (${usdK(c.sales_avg)}) ${pctx(r.rate.avg,2)}; strong (${usdK(c.sales_strong)}) ${pctx(r.rate.strong,2)}. Dates assume you invest today.`})));
     } else if(qc){ const m=TERMS.monthly(a,o.rate);
       out.replaceChildren(h("div",{class:"calc-big"},h("span",{class:"label",text:"Paid to you every month"}),h("b",{text:usd(m)})),
         h("div",{class:"ret"},row(`Over one ${o.term_months}-month term`,usd(m*o.term_months)),row(`Back after ${o.term_months} months`,usd(a+m*o.term_months),"total")));
     } else { const back=TERMS.atTerm(a,o.rate,o.term_months), slow=TERMS.atTerm(a,o.rate,o.term_months+6);
       out.replaceChildren(
         h("div",{class:"calc-big"},h("span",{class:"label",text:"Total back at sale or refinance"}),h("b",{text:usd(back)}),h("span",{class:"small muted",text:`${ratePct(o.rate)} a year over ${o.term_months} months`})),
-        h("div",{class:"ret"},row("You put in",usd(a)),row("Interest",usd(back-a)),row("Total back",usd(back),"total")),
-        h("p",{class:"small",style:"margin:0",text:`No monthly payment: it’s paid in one go at sale or refinance. If that takes until month ${o.term_months+6}, interest keeps counting: ${usd(slow)}.`}),
-        h("p",{class:"fine",text:"The monthly sales share is for Quick Capital only. It doesn’t apply to The Blend."}));
+        h("div",{class:"ret"},row("You put in",usd(a)),row("Interest",usd(back-a))),
+        h("p",{class:"small muted",style:"margin:0",text:`Paid in one go at sale. If that takes until month ${o.term_months+6}, interest keeps counting: ${usd(slow)}.`}));
     }
     out.append(h("p",{class:"fine calc-note",text:"Estimates only. Sales go up and down month to month, and the signed agreement alone sets your terms."}));
   };
@@ -789,7 +811,7 @@ function offeringSheet(o){
     raise:h("input",{inputmode:"numeric",value:o.raise?Math.round(o.raise).toLocaleString("en-US"):""}),minimum:h("input",{inputmode:"numeric",value:Math.round(o.minimum).toLocaleString("en-US")}),
     rate:h("input",{inputmode:"decimal",value:String(Math.round(o.rate*10000)/100)}),term:h("input",{inputmode:"numeric",value:String(o.term_months)}),pays:h("input",{value:o.pays||""}),
     show:h("input",{type:"checkbox"}),att:h("input",{type:"checkbox"}),phase:h("select",null,...PHASE_RAIL.map((p,k)=>h("option",{value:String(k),text:p}))),
-    next:h("input",{value:d.next||""}),nextd:h("input",{type:"date",value:d.next_date||""}),options:h("input",{value:(d.options||[]).join("; "),placeholder:"e.g. 12% loan; 8% pref plus 30% of profit"}),
+    next:h("input",{value:d.next||""}),sline:h("input",{value:d.status_line||"",placeholder:"e.g. Permits in progress · Construction starts mid-February 2027"}),alloc:h("input",{inputmode:"numeric",value:d.allocation_left?(+d.allocation_left).toLocaleString("en-US"):"",placeholder:"Leave empty to hide"}),nextd:h("input",{type:"date",value:d.next_date||""}),options:h("input",{value:(d.options||[]).join("; "),placeholder:"e.g. 12% loan; 8% pref plus 30% of profit"}),
     risks:h("textarea",{rows:"5"}),why:h("textarea",{rows:"5"}),formd:h("input",{type:"checkbox"})};
   const cc=Object.assign(TERMS.calcDefaults(o.kind),d.calc||{}); const pc=x=>String(Math.round(x*100000)/1000), dol=x=>Math.round(x).toLocaleString("en-US");
   const k={min_amt:h("input",{inputmode:"numeric",value:dol(cc.min_amt)}),max_amt:h("input",{inputmode:"numeric",value:dol(cc.max_amt)}),step:h("input",{inputmode:"numeric",value:dol(cc.step)}),default_amt:h("input",{inputmode:"numeric",value:dol(cc.default_amt)})};
@@ -802,21 +824,21 @@ function offeringSheet(o){
   f.status.value=o.status; f.pitch.value=o.pitch||""; f.show.checked=o.show_commitments; f.att.checked=o.attorney_reviewed; f.phase.value=String(d.phase||0);
   f.risks.value=(d.risks||[]).join("\n"); f.why.value=(d.why||[]).join("\n"); f.formd.checked=!!d.form_d_filed;
   const chk=(c,t)=>h("label",{class:"chk full"},c,h("span",{text:t}));
-  const save=h("button",{class:"btn bronze",onclick:async()=>{ const nd=Object.assign({},d,{phase:+f.phase.value,next:f.next.value.trim(),next_date:f.nextd.value,options:f.options.value.split(";").map(x=>x.trim()).filter(Boolean),
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ const nd=Object.assign({},d,{phase:+f.phase.value,next:f.next.value.trim(),next_date:f.nextd.value,status_line:f.sline.value.trim(),allocation_left:num(f.alloc.value)||0,options:f.options.value.split(";").map(x=>x.trim()).filter(Boolean),
       risks:f.risks.value.split("\n").map(x=>x.trim()).filter(Boolean),why:f.why.value.split("\n").map(x=>x.trim()).filter(Boolean),form_d_filed:f.formd.checked||undefined,calc:readCalc()});
     if(await ownerWrite(S.sb.from("inv_offerings").update({name:f.name.value.trim()||o.name,status:f.status.value,pitch:f.pitch.value.trim(),raise:num(f.raise.value)||null,minimum:num(f.minimum.value)||o.minimum,
       rate:(parseFloat(f.rate.value)||12)/100,term_months:parseInt(f.term.value)||o.term_months,pays:f.pays.value.trim(),show_commitments:f.show.checked,attorney_reviewed:f.att.checked,details:nd,updated_at:new Date().toISOString()}).eq("id",o.id),"Offering saved")) closeSheet(); }},"Save");
   openSheet("Edit "+o.name,h("div",{class:"form"},field("Name",f.name),field("Status",f.status,"Draft hides it; Coming soon shows a placeholder"),field("One-line pitch",f.pitch,null,true),
     field("Raise ($)",f.raise,"Leave empty for ongoing"),field("Minimum ($)",f.minimum),field("Rate, % a year",f.rate,o.kind==="quick_capital"?"12 means $100 a month per $10,000":"Simple interest"),field("Term, months",f.term),
     field("How it pays",f.pays,null,true),field("Terms options investors can choose",f.options,"Separate with semicolons; leave empty for one set of terms",true),
-    o.kind==="property"?field("Current phase",f.phase):null,o.kind==="property"?field("Next finish point",f.next):null,o.kind==="property"?field("Its date",f.nextd):null,
+    o.kind==="property"?field("Current phase",f.phase):null,o.kind==="property"?field("Status line investors see",f.sline):null,o.kind==="property"?field("Next finish point",f.next):null,o.kind==="property"?field("Allocation left ($)",f.alloc,"When set, investors see “Limited allocation · $X left” by the Invest button"):null,o.kind==="property"?field("Its date",f.nextd):null,
     field("Risks, one per line",f.risks,null,true),field("Why FatAtelier, one per line",f.why,null,true),
     h("h3",{class:"full",style:"margin:8px 0 0",text:"Calculator"}),
     field("Slider from ($)",k.min_amt,"Never below the minimum above"),field("Slider to ($)",k.max_amt),field("Step ($)",k.step),field("Starts at ($)",k.default_amt),
     k.sales?chk(k.sales,"Pay back as you go: capital in equal parts plus interest on what’s owed"):null,
     k.sales?field("First payment, days after the deposit",k.delay,"60 means five payments over 6 months"):null,
     k.sales?field("Minimum interest, % a month on what’s owed",k.min_pct,"0.75 means $75 a month per $10,000 owed"):null,
-    k.sales?field("Sales share, % of the month’s sales per $10,000",k.share_pct,"0.05 adds 0.41% a month at $82,000 of sales"):null,
+    k.sales?field("Sales share, % of the month’s sales per $10,000",k.share_pct,"0.05 adds 0.75% a month at $150,000 of sales (reaching the 1.5% top rate); 0.025 adds 0.375%"):null,
     k.sales?field("Top interest rate, % a month",k.cap_pct,"1.5 means at most $150 a month per $10,000 owed"):null,
     k.sales?field("Average monthly sales ($)",k.sales_avg,"Last 12 months"):null,k.sales?field("Slow month ($)",k.sales_slow):null,k.sales?field("Strong month ($)",k.sales_strong):null,
     chk(f.show,"Show the commitments bar to investors"),chk(f.att,"Attorney reviewed: show Why FatAtelier to investors"),chk(f.formd,"Form D filed for this offering")),
@@ -1104,7 +1126,7 @@ const PORTAL_TABS={
 for(const [k,[l,d]] of Object.entries(PORTAL_TABS)) if(!TABS.some(t=>t[0]===k)) TABS.push([k,l,d]);
 const roomTab=TABS.find(t=>t[0]==="overview"); if(roomTab){ roomTab[1]="The Blend room"; }
 window.PORTAL_SHORT={portfolio:"Home",opps:"Invest",messages:"Messages",home:"Home",pipeline:"Pipeline",investors:"People",followups:"To do",offerings:"Offers"};
-window.PORTAL_VIEWS={portfolio:vPortfolio,opps:vOpps,opp:vOpp,inv:vInv,messages:vMessages,home:vHome,pipeline:vPipeline,investors:vInvestors,person:vPerson,followups:vFollowups,offerings:vOfferings};
+window.PORTAL_VIEWS={portfolio:vPortfolio,opps:vOpps,projects:vProjects,opp:vOpp,inv:vInv,messages:vMessages,home:vHome,pipeline:vPipeline,investors:vInvestors,person:vPerson,followups:vFollowups,offerings:vOfferings};
 window.portalNav=function(){
   const room=["overview","docs","design","draws","budget","ledger","updates","plan"];
   if(isInvestorView()){ const blend=!P.loaded||S.preview||P.offerings.some(o=>o.id==="the-blend");
@@ -1114,7 +1136,8 @@ window.portalNav=function(){
 window.portalTitle=function(k){
   if(k==="portfolio"){ const hr=new Date().getHours(); const n=firstName(S.me&&S.me.name&&S.me.name!=="FatAtelier"?S.me.name:"");
     return [k,(hr<12?"Good morning":hr<18?"Good afternoon":"Good evening")+(n?", "+n:""),new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})]; }
-  if(k==="opp"){ const o=P.offerings.find(x=>x.id===P.opp); return [k,"Opportunities","Private offering, shared with you personally"]; }
+  if(k==="opp"){ return [k,"Opportunities","Private offering, shared with you personally"]; }
+  if(k==="projects") return [k,"Opportunities","FatAtelier projects"];
   if(k==="inv"){ const i=P.investments.find(x=>x.id===P.inv); return [k,"Your investment",i?offById(i.offering_id).name:""]; }
   if(k==="person"){ const m=(S.members||[]).find(x=>x.email===P.person); return [k,"Investor record",m?(m.display_name||m.email):""]; }
   return null;
@@ -1136,7 +1159,7 @@ window.portalBoot=async function(sb,email,meRow){
 };
 /* the preview switch must fall back to a page both sides have */
 const _render=render; let lastTab=null, enterT=0;
-render=function(){ const inv=["portfolio","opps","opp","inv"], own=["home","pipeline","investors","person","followups","offerings"];
+render=function(){ const inv=["portfolio","opps","projects","opp","inv"], own=["home","pipeline","investors","person","followups","offerings"];
   if(isInvestorView()&&own.includes(tab)) tab="portfolio"; if(!isInvestorView()&&inv.includes(tab)&&tab!=="opp") tab="home";
   _render();
   const main=document.getElementById("main");
