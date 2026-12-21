@@ -395,9 +395,14 @@ async function investorSweep(page, label) {
   check("Moving creates a Quick Capital investment for $30,000 and marks the old program Moved", await page.evaluate(() => { const n = __mockdb.inv_investments.find((i) => i.email === "kemi.bello@example.com" && i.offering_id === "quick-capital"); const p = __mockdb.inv_past[0]; return !!n && n.amount === 30000 && n.stage === "docs_out" && n.details.from_past === "pp1" && p.status === "moved" && p.moved_to === n.id; }));
   await page.evaluate(() => closeSheet()); await page.waitForTimeout(150);
   await page.getByRole("button", { name: "Add a past investment" }).click(); await page.waitForTimeout(150);
-  await page.fill("#pp-program", "2024 cabinet loan"); await page.fill("#pp-amount", "12,000"); await page.fill("#pp-start", "2024-06-15"); await page.fill("#pp-rate", "10"); await page.selectOption("#pp-period", "year");
+  await page.fill("#pp-program", "2024 cabinet loan"); await page.fill("#pp-amount", "12,000"); await page.fill("#pp-start", "2024-06-15"); await page.fill("#pp-rate", "10"); await page.selectOption("#pp-period", "6m");
+  check("Term hint shows the monthly share", /1\.6667% a month · about \$200/.test(await page.locator("#pp-per-hint").innerText()));
+  await page.screenshot({ path: path.join(OUT, "past-term-6m.png") });
+  await page.selectOption("#pp-period", "year");
   await page.getByRole("button", { name: "Add", exact: true }).click(); await page.waitForTimeout(300);
   check("Staff add a past investment (10% a year)", await page.evaluate(() => __mockdb.inv_past.some((p) => p.program === "2024 cabinet loan" && p.amount === 12000 && Math.abs(p.rate - 0.1) < 1e-9 && p.rate_period === "year")) && /2024 cabinet loan/.test(await page.locator(".sheet").innerText()));
+  check("Rate term box offers 1, 3, 4, 6, 9 and 12 months", JSON.stringify(await page.evaluate(() => PERIODS.map((x) => x[1]))) === "[1,3,4,6,9,12]");
+  check("14.5% over 6 months counts as about 2.4167% a month", await page.evaluate(() => { const p = { id: "tx", amount: 50000, rate: 0.145, rate_period: "6m", start_date: "2024-10-25", stopped_on: "2025-06-01", status: "paused" }; const q = pastPos(p, "2025-06-01"); return Math.abs(q.mr - 0.145 / 6) < 1e-12 && q.months === 7 && Math.abs(q.interestDue - 50000 * 0.145 / 6 * 7) < 0.02 && /every 6 months/.test(rateText(p)); }));
   await page.getByRole("button", { name: "Upload", exact: true }).click(); await page.waitForTimeout(150);
   await page.setInputFiles("#fs-file", { name: "Cabinet-loan_signed.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
   check("Title fills from the file name", (await page.inputValue("#fs-title")) === "Cabinet loan signed");

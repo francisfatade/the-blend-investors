@@ -194,3 +194,8 @@ Not done yet
   - the photographs change by themselves;
   - all four steps are in view;
   - "Ready when you are" with Sign in sits on the same screen.
+
+## Rate terms for past programs (Dec 21)
+- "Per" box is now "Rate covers": a month, every 3, 4, 6 or 9 months, or a year. Interest is spread evenly over the term's months (14.5% every 6 months = 2.4167% a month) and counted monthly as before.
+- A live hint under the box shows the monthly share and amount. Rates show as "14.5% every 6 months (2.4167% a month)".
+- Database check widened (migration 20261221d_rate_terms.sql, applied). 178 screen checks pass.

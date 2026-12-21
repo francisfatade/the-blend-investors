@@ -811,8 +811,13 @@ const FILE_KIND={contract:"Contract",statement:"Statement",id:"ID",tax:"Tax form
 const r2=v=>Math.round((+v||0)*100)/100;
 function addMonths(iso,n){ const d=new Date(iso+"T12:00:00Z"), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+n);
   const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString().slice(0,10); }
-const monthlyRate=p=>p.rate_period==="year"?(+p.rate||0)/12:(+p.rate||0);
-const rateText=p=>(Math.round((+p.rate||0)*10000)/100)+"% a "+(p.rate_period==="year"?"year":"month");
+/* The rate covers a term: one month, a few months, or a year. Interest is spread evenly across the months of that term. */
+const PERIODS=[["month",1,"a month"],["3m",3,"every 3 months"],["4m",4,"every 4 months"],["6m",6,"every 6 months"],["9m",9,"every 9 months"],["year",12,"a year"]];
+const periodMonths=k=>(PERIODS.find(x=>x[0]===k)||PERIODS[0])[1];
+const periodText=k=>(PERIODS.find(x=>x[0]===k)||PERIODS[0])[2];
+const monthlyRate=p=>(+p.rate||0)/periodMonths(p.rate_period);
+const pastPct=v=>Math.round(v*10000)/100+"%";
+const rateText=p=>pastPct(+p.rate||0)+" "+periodText(p.rate_period)+(periodMonths(p.rate_period)>1?" ("+(Math.round(monthlyRate(p)*1000000)/10000)+"% a month)":"");
 /* Interest builds monthly on what is still owed, from the start date until it stopped (or today). */
 function pastPos(p,asOf){
   asOf=asOf||today(); const pays=P.payments.filter(x=>x.past_id===p.id), mr=monthlyRate(p);
@@ -866,12 +871,16 @@ function pastForm(m,p){
     amount:h("input",{id:"pp-amount",inputmode:"decimal",value:p.amount?Math.round(p.amount).toLocaleString("en-US"):"",placeholder:"25,000"}),
     start:h("input",{id:"pp-start",type:"date",value:p.start_date||""}),
     rate:h("input",{id:"pp-rate",inputmode:"decimal",value:p.rate!=null?String(Math.round(p.rate*10000)/100):"",placeholder:"2"}),
-    period:h("select",{id:"pp-period"},h("option",{value:"month",text:"a month"}),h("option",{value:"year",text:"a year"})),
+    period:h("select",{id:"pp-period"},...PERIODS.map(x=>h("option",{value:x[0],text:x[2]}))),
     status:h("select",{id:"pp-status"},...["paying","paused","finished"].concat(p.status==="moved"?["moved"]:[]).map(k=>h("option",{value:k,text:PAST_STATUS[k][0]}))),
     stopped:h("input",{id:"pp-stopped",type:"date",value:p.stopped_on||""}),
     note:h("textarea",{id:"pp-note",rows:"2",value:p.investor_note||"",placeholder:"For example: Interest paused from November while we move you into Quick Capital."}),
     visible:h("input",{id:"pp-visible",type:"checkbox"})};
-  f.brand.value=p.brand||"xtrim"; f.period.value=p.rate_period||"month"; f.status.value=p.status||"paying"; f.visible.checked=p.visible!==false; f.note.value=p.investor_note||"";
+  f.brand.value=p.brand||"xtrim"; f.period.value=p.rate_period||"month";
+  const perHint=h("span",{class:"hint",id:"pp-per-hint"});
+  const showPer=()=>{ const r=num(f.rate.value)/100, n=periodMonths(f.period.value), a=num(f.amount.value);
+    perHint.textContent=!r?"How long the rate covers":n===1?(a?"About "+usd(r2(a*r))+" each month":"Counted every month"):"Counted as "+(Math.round(r/n*1000000)/10000)+"% a month"+(a?" · about "+usd(r2(a*r/n))+" each month":""); };
+  ["input","change"].forEach(ev=>{f.rate.addEventListener(ev,showPer);f.period.addEventListener(ev,showPer);f.amount.addEventListener(ev,showPer);}); showPer(); f.status.value=p.status||"paying"; f.visible.checked=p.visible!==false; f.note.value=p.investor_note||"";
   const err=h("div",{class:"err"});
   const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return;
     const row={email:m.email,program:f.program.value.trim(),brand:f.brand.value,amount:num(f.amount.value),start_date:f.start.value,rate:num(f.rate.value)/100,rate_period:f.period.value,
@@ -891,7 +900,7 @@ function pastForm(m,p){
   openSheet(p.id?"Edit "+p.program:"Add a past investment for "+memberName(m.email),h("div",{class:"form"},
     field("Program",f.program,"What you called it with them"),field("Brand",f.brand),
     field("Amount they invested",f.amount),field("Date their money arrived",f.start,"Interest is counted monthly from this date"),
-    field("Interest rate (%)",f.rate,"For example 2 for 2%"),field("Per",f.period),
+    field("Interest rate (%)",f.rate,"For example 2 for 2%"),h("label",{class:"field"},"Rate covers",f.period,perHint),
     field("Where it stands",f.status),field("Interest stopped on",f.stopped,"Leave empty if it is still paying"),
     field("Note they see",f.note,"Optional. Shown on their portfolio.",true),
     h("label",{class:"full chk"},f.visible,h("span",{text:"Show this on their portfolio"})),
