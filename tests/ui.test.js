@@ -282,6 +282,8 @@ async function investorSweep(page, label) {
     check(`[${label}] App bar is fixed (no page scroll)`, await page.locator("#gate").evaluate((g) => g.scrollHeight <= g.clientHeight + 1) && await page.locator(P ? ".lx-tabbar" : ".lx-top").isVisible());
     if (P) check("[phone] Bottom tab bar with thumb-sized buttons", await page.locator(".lx-tabbar button").evaluateAll((bs) => bs.length === 5 && bs.every((b) => b.getBoundingClientRect().height >= 44)));
     await shot(page, `20-${label}-home`);
+    check(`[${label}] Intro film is switched off: home picture shows, no film`, await page.locator(".fm").count() === 0 && await page.locator(".lx-home-photo.filming").count() === 0 && await page.locator(".lx-home-photo > img").isVisible());
+    if (await page.evaluate(() => FILM_ON)) {
     // ---- intro film ----
     check(`[${label}] Intro film autoplays muted over the picture`, await page.locator(".lx-home-photo .fm").count() === 1 && await page.locator(".fm-l.on").count() === 1 && await page.locator(".fm-sound").getAttribute("aria-pressed") === "false" && /Tap for sound/.test(await page.locator(".fm-sound").innerText()));
     if (!P) check(`[desktop] Top bar shows the Xtrim Cabinets logo`, await page.locator(".lx-top .lx-logo img.xlogo").evaluate((i) => i.complete && i.naturalWidth > 0));
@@ -306,6 +308,7 @@ async function investorSweep(page, label) {
     await page.locator(".fm-ctrl .fm-btn", { hasText: "Replay" }).click(); await page.waitForTimeout(400);
     check(`[${label}] Replay starts the film again`, await page.locator(".fm.ended").count() === 0 && /Kitchens/.test(await page.locator(".fm-cap").innerText()));
     await page.locator(".fm-ctrl .fm-btn", { hasText: "Skip" }).click(); await page.waitForTimeout(300);
+    }
     if (label === "desktop") {
       const [px, fx] = await page.evaluate(() => [document.querySelector(".lx-home-photo").getBoundingClientRect().x, document.querySelector("#g-email").getBoundingClientRect().x]);
       check(`[${label}] Picture on the left, sign-in on the right`, px < fx);

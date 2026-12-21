@@ -925,6 +925,8 @@ let lxTab="home";
 /* ================= Intro film (public home): built in code, no video file =================
    Real photos with slow motion, captions, the device's own voice for the voiceover, and a soft
    chord pad generated in the browser (nothing licensed). No figures, rates or names: public page. */
+/* Intro film on the public home page. Off at Francis’s request (Dec 21); set to true to bring it back. */
+const FILM_ON=false;
 const FILM=[
   {img:"cld:xtrim/01_hero",pos:"55% 50%",cap:"Kitchens, vanities and closets",vo:"This is Xtrim Cabinets. Kitchens, vanities and closets, made by our own hands."},
   {img:"cld:closet-render-view4-final",pos:"50% 50%",cap:"Made in our own Newark shop",vo:"Every piece is built in our own ten-thousand-square-foot shop, on Hanford Street in Newark."},
@@ -1006,7 +1008,7 @@ window.portalGate=function(g,art,box){
 
   /* Home: the promise and sign in, on one screen */
   const homePhoto=h("div",{class:"lx-home-photo"},h("img",{src:half("front"),alt:"The Blend, 686–688 Bergen Street, Newark",fetchpriority:"high",decoding:"async"}),h("span",{class:"lx-tag",text:"The Blend · Newark"}));
-  window.__film=lxFilm(homePhoto,W);
+  if(FILM_ON) window.__film=lxFilm(homePhoto,W);
   const home=h("section",{class:"lx-screen lx-home-s","data-tab":"home"},
     homePhoto,
     h("div",{class:"lx-home-main"},
