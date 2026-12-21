@@ -26,6 +26,27 @@ eq("Position: monthly pay", p.monthlyPay, 100);
 eq("Position: owed = earned - paid", p.owed, p.earned - 100);
 eq("Position: six months of Quick Capital pays $600", p.projected, 600);
 
+const q = T.qcCalc(10000);
+eq("Pay-down: $10,000 comes back in 5 payments", q.n, 5);
+eq("Pay-down: first payment at day 60", q.min.rows[0].day, 60);
+eq("Pay-down: last payment at day 180", q.min.rows[4].day, 180);
+eq("Pay-down: $2,000 of capital each payment", q.min.rows[2].capital, 2000);
+eq("Pay-down: nothing owed after the last payment", q.min.rows[4].balance, 0);
+eq("Pay-down, minimum: first payment $2,150 (two months' interest)", q.firstMin, 2150);
+eq("Pay-down, minimum: last payment $2,015", q.lastMin, 2015);
+eq("Pay-down, minimum: $300 interest, $10,300 back", q.totMin, 10300);
+eq("Pay-down, average ($150,000 of sales): reaches the 1.5% top rate", q.rate.avg, 0.015);
+eq("Pay-down, average: first payment $2,300", q.firstAvg, 2300);
+eq("Pay-down, average: $10,600 back", q.totAvg, 10600);
+eq("Pay-down, most: $10,600 back", q.totMax, 10600);
+eq("Pay-down: strong month ($200,000) at the 1.5% cap", q.rate.strong, 0.015);
+eq("Pay-down: slow month ($82,000) 1.16% a month", q.rate.slow, 0.0116);
+eq("Pay-down, slow month: $10,464 back", T.qcCalc(10000, { sales_avg: 82000 }).totAvg, 10464);
+eq("Pay-down: 9% / 18% / 18% a year on what's owed", q.yrMin + q.yrAvg + q.yrMax, 0.09 + 0.18 + 0.18);
+eq("Pay-down: owner can lower the share to 0.025% ($150,000 -> 1.125%, $10,450)", T.qcCalc(10000, { share_pct: 0.00025 }).totAvg, 10450);
+eq("Pay-down: dates from the deposit (Jan 1 -> Mar 2)", +(T.qcCalc(10000, {}, 6, "2027-01-01").min.rows[0].date === "2027-03-02"), 1);
+eq("Pay-down: owner can set the first payment to 30 days (6 payments)", T.qcCalc(10000, { first_payment_delay_days: 30 }).n, 6);
+
 const b = T.position({ amount: 50000 }, { kind: "property", rate: 0.12, term_months: 12 }, "2026-12-20");
 eq("Not yet funded: nothing earned", b.earned, 0);
 eq("Not yet funded: projected uses the commitment", b.projectedTotal, 56000);

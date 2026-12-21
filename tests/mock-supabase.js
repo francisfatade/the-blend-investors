@@ -3,11 +3,12 @@
    Pick the signed-in user with ?as=owner | joseph | dami | new. */
 (function(){
   const who=new URLSearchParams(location.search).get("as")||"owner";
-  const EMAIL={owner:"francisfatade@fatatelier.com",joseph:"josephappeah@gmail.com",dami:"damilola.a@xtrimcabinets.com",new:"new.person@example.com"}[who];
+  const EMAIL={owner:"francisfatade@fatatelier.com",joseph:"josephappeah@gmail.com",dami:"damilola.a@xtrimcabinets.com",kemi:"kemi.bello@example.com",new:"new.person@example.com"}[who];
   const now=new Date(), iso=d=>new Date(d).toISOString(), ago=n=>iso(now-n*864e5), day=n=>ago(n).slice(0,10);
   const db={
     members:[{email:"francisfatade@fatatelier.com",role:"owner",display_name:"FatAtelier",invited_at:ago(57),tags:[]},
-      {email:"damilola.a@xtrimcabinets.com",role:"investor",display_name:"Dami Afolabi",invited_at:ago(55),tags:["family friend"],last_seen:ago(40)},
+      {email:"damilola.a@xtrimcabinets.com",role:"admin",display_name:"Dami Afolabi",invited_at:ago(55),tags:[],last_seen:ago(40)},
+      {email:"kemi.bello@example.com",role:"investor",display_name:"Kemi Bello",invited_at:ago(60),tags:["earlier investor"],last_seen:ago(40)},
       {email:"josephappeah@gmail.com",role:"investor",display_name:"Joseph Appeah",invited_at:ago(33),tags:["accredited confirmed"],last_seen:ago(1),phone:"(555) 201-3344",country:"US",next_follow_up:day(0),follow_up_note:"Send the term sheet"}],
     records:[
       {collection:"phases",id:"p1",data:{name:"Mobilization & permits",order:1,budget:23100,status:"upcoming"}},
@@ -16,27 +17,44 @@
       {collection:"project",id:"main",data:{loanAmount:723000,contingency:41000,constructionBudget:623000,landPartnerDuringConstruction:100000}},
       {collection:"updates",id:"u1",data:{title:"Investor room opened",date:"2026-10-24",body:"This page tracks the raise for The Blend."}},
       {collection:"updates",id:"u2",data:{title:"7% contingency added to the budget",date:"2026-10-25",body:"FatAtelier has added a 7% construction contingency."}},
-      {collection:"docs",id:"presentation",data:{title:"The Blend design presentation",category:"Design and drawings",date:"2026-07-22",path:"files/The-Blend-Presentation.pdf"}}],
+      {collection:"docs",id:"presentation",data:{title:"The Blend design presentation",category:"Design and drawings",date:"2026-07-22",path:"files/The-Blend-Presentation.pdf",show:"after"}},
+      {collection:"docs",id:"galo-agreement",data:{title:"Joint Venture Agreement, 686–688 Bergen (signed and notarized, Oct 19, 2026)",category:"Agreements",date:"2026-10-19",storagePath:"agreements/JV.pdf",show:"off"}}],
     inv_offerings:[
-      {id:"quick-capital",name:"Quick Capital",kind:"quick_capital",company:"Xtrim Cabinets and FatAtelier",pitch:"A 6-month loan to the business behind Xtrim Cabinets and FatAtelier that pays you every month.",raise:null,minimum:10000,rate:0.12,term_months:6,pays:"Every month: $100 for every $10,000",status:"open",show_commitments:false,attorney_reviewed:false,sort:1,
-        details:{what:"A loan to the business behind Xtrim Cabinets and FatAtelier",term:"6 months, renewing every 6 months until either side stops",money_back:"At the end of any 6-month term, or early after month 3 if FatAtelier chooses",security:"None: the business's promise to pay",where:"You wire to the FatAtelier business account",about:"Xtrim Cabinets is the cabinet brand Francis built. Quick Capital lends to the business behind both.",risks:["This is an unsecured loan to a small business, not a bank deposit.","Payments could be late or stop, and you could lose some or all of your money."],why:["One Newark team designs, makes and builds.","Made in our own 10,000 sq ft shop at 115 Hanford St."]}},
-      {id:"the-blend",name:"The Blend",kind:"property",company:"The Blend project LLC",pitch:"Three homes at 686–688 Bergen Street, Newark, designed, made and built by FatAtelier. A 12-month loan to the project's own LLC.",raise:600000,minimum:25000,rate:0.12,term_months:12,pays:"12% a year, paid at sale: $10,000 becomes $11,200",status:"open",show_commitments:true,attorney_reviewed:false,sort:2,
-        details:{what:"A loan to The Blend's own project LLC",term:"12 months, repaid at sale or refinance",money_back:"At sale or refinance",security:"The project, and if you choose, a recorded second mortgage",where:"You wire to the project LLC's own bank account",phase:1,next:"Building permit",next_date:"2027-02-15",about:"Three homes on Bergen Street.",sensitivity:"If the price moves: at $1,100,000 about $190,000 is left.",risks:["This is a loan to a single construction project.","Your money is tied up until the homes sell."],why:["One firm, drawing to keys.","Your money stays in the project."]}}],
+      {id:"quick-capital",brand:"xtrim",name:"Quick Capital",kind:"quick_capital",company:"Xtrim Cabinets and FatAtelier",pitch:"A 6-month loan to the business behind Xtrim Cabinets and FatAtelier that pays you every month.",raise:null,minimum:10000,rate:0.12,term_months:6,pays:"Every month: $100 for every $10,000",status:"open",show_commitments:false,attorney_reviewed:false,sort:1,
+        details:{what:"A loan to the business behind Xtrim Cabinets and FatAtelier",term:"6 months, renewing every 6 months until either side stops",money_back:"At the end of any 6-month term, or early after month 3 if FatAtelier chooses",security:"None: the business's promise to pay",where:"You wire to the FatAtelier business account",about:"Xtrim Cabinets is our cabinet brand. Quick Capital lends to the business behind both.",risks:["This is an unsecured loan to a small business, not a bank deposit.","Payments could be late or stop, and you could lose some or all of your money."],why:["One Newark team designs, makes and builds.","Made in our own 10,000 sq ft shop at 115 Hanford St."]}},
+      {id:"the-blend",brand:"fatatelier",name:"The Blend",kind:"property",company:"The Blend project LLC",pitch:"Three homes at 686–688 Bergen Street, Newark, designed, made and built by FatAtelier. A 12-month loan to the project's own LLC.",raise:600000,minimum:25000,rate:0.12,term_months:12,pays:"12% a year, paid at sale: $10,000 becomes $11,200",status:"open",show_commitments:true,attorney_reviewed:false,sort:2,
+        details:{what:"A loan to The Blend's own project LLC",term:"12 months, repaid at sale or refinance",money_back:"At sale or refinance",security:"The project, and if you choose, a recorded second mortgage",where:"You wire to the project LLC's own bank account",phase:1,next:"Construction starts mid-February 2027",status_line:"Permits in progress · Construction starts mid-February 2027",about:"Three homes on Bergen Street.",sensitivity:"If the price moves: at $1,100,000 about $190,000 is left.",risks:["This is a loan to a single construction project.","Your money is tied up until the homes sell."],why:["One firm, drawing to keys.","Your money stays in the project."]}}],
+    inv_access:[["josephappeah@gmail.com","brand:xtrim"],["josephappeah@gmail.com","brand:fatatelier"],["josephappeah@gmail.com","quick-capital"],["josephappeah@gmail.com","the-blend"],["josephappeah@gmail.com","next-project"],
+      ["kemi.bello@example.com","brand:xtrim"],["kemi.bello@example.com","brand:fatatelier"],["kemi.bello@example.com","quick-capital"],["kemi.bello@example.com","the-blend"]].map(([email,scope])=>({email,scope})),
+    inv_settings:[{key:"qc_limit",value:150000}],
     inv_investments:[
       {id:"i1",email:"josephappeah@gmail.com",offering_id:"quick-capital",stage:"active",amount:20000,funded:20000,funded_at:day(70),paid_to_date:400,details:{legal_name:"Joseph Appeah",country:"US",tax_form:"W-9"},suitability:{saved_at:ago(80),accredited:["income"]},tax_form_path:"josephappeah@gmail.com/w9.pdf",terms:{kind:"quick_capital",rate:0.12,term_months:6},stage_at:ago(70),created_at:ago(90)},
       {id:"i2",email:"josephappeah@gmail.com",offering_id:"the-blend",stage:"call_done",amount:50000,funded:0,paid_to_date:0,details:{},suitability:{},questions:"When does the permit come?",stage_at:ago(9),created_at:ago(12)},
-      {id:"i3",email:"damilola.a@xtrimcabinets.com",offering_id:"the-blend",stage:"interested",amount:25000,funded:0,paid_to_date:0,details:{},suitability:{},stage_at:ago(3),created_at:ago(3)}],
+      {id:"i3",email:"kemi.bello@example.com",offering_id:"the-blend",stage:"interested",amount:25000,funded:0,paid_to_date:0,details:{},suitability:{},stage_at:ago(3),created_at:ago(3)}],
     inv_messages:[
       {id:"m1",email:"josephappeah@gmail.com",topic:"the-blend",sender:"josephappeah@gmail.com",body:"Is the second mortgage optional or standard?",created_at:ago(2),read_at:null},
       {id:"m2",email:"josephappeah@gmail.com",topic:"general",sender:"francisfatade@fatatelier.com",body:"Welcome to the portal, Joseph. Your Quick Capital statement is in Documents.",created_at:ago(5),read_at:null}],
     inv_introductions:[{id:"n1",introduced_by:"josephappeah@gmail.com",name:"Ada Okafor",email:"ada@example.com",phone:"555-0100",relation:"college friend",note:"Interested in monthly income",status:"new",created_at:ago(3)}],
+    inv_past:[{id:"pp1",email:"kemi.bello@example.com",program:"Monthly interest program",brand:"xtrim",amount:30000,rate:0.02,rate_period:"month",start_date:"2025-03-01",stopped_on:"2025-11-01",status:"paused",moved_to:null,investor_note:"Interest paused from November while we move you into the portal.",visible:true,created_at:ago(10)}],
+    inv_payments:["2025-04-01","2025-05-01","2025-06-01","2025-07-01","2025-08-01","2025-09-01"].map((d,k)=>({id:"py"+k,email:"kemi.bello@example.com",past_id:"pp1",investment_id:null,paid_on:d,amount:600,kind:"interest",note:"Monthly interest",created_at:ago(10)})),
+    inv_files:[{id:"f1",email:"kemi.bello@example.com",past_id:"pp1",investment_id:null,title:"Signed investment agreement, March 2025",kind:"contract",path:"kemi.bello@example.com/contracts/agreement.pdf",signed_on:"2025-02-27",visible:true,created_at:ago(10)},
+      {id:"f2",email:"kemi.bello@example.com",past_id:null,investment_id:null,title:"Internal ID check",kind:"id",path:"kemi.bello@example.com/contracts/id.pdf",signed_on:null,visible:false,created_at:ago(9)}],
     inv_touches:[{id:"t1",email:"josephappeah@gmail.com",kind:"call",body:"Walked through The Blend terms.",at:ago(9),by:"francisfatade@fatatelier.com"}]
   };
-  const isOwner=EMAIL==="francisfatade@fatatelier.com", member=db.members.some(m=>m.email===EMAIL);
+  db.inv_offerings.push({id:"next-project",brand:"fatatelier",name:"Next project",kind:"property",company:"FatAtelier",pitch:"",raise:null,minimum:25000,rate:0.12,term_months:12,pays:"",status:"coming_soon",show_commitments:false,attorney_reviewed:false,sort:3,details:{}});
+  const isOwner=EMAIL==="francisfatade@fatatelier.com"||EMAIL==="damilola.a@xtrimcabinets.com", member=db.members.some(m=>m.email===EMAIL);
   const visible=(t,r)=>{ if(isOwner) return true; if(!member) return false;
     if(t==="inv_investments"||t==="inv_messages") return r.email===EMAIL; if(t==="inv_introductions") return r.introduced_by===EMAIL;
-    if(t==="inv_touches") return false; if(t==="members") return r.email===EMAIL; if(t==="inv_offerings") return r.status!=="draft"; return true; };
+    if(t==="inv_touches") return false; if(t==="inv_past"||t==="inv_files") return r.email===EMAIL&&r.visible!==false;
+    if(t==="inv_payments") return r.email===EMAIL&&(!r.past_id||db.inv_past.some(p=>p.id===r.past_id&&p.visible!==false)); if(t==="members") return r.email===EMAIL; if(t==="inv_offerings") return canSee(r.id);
+    if(t==="inv_access") return r.email===EMAIL; if(t==="inv_settings") return false;
+    if(t==="records"&&r.collection==="docs") return isOwner||(canSee("the-blend")&&((r.data.show||"off")==="before"||((r.data.show||"off")==="after"&&db.inv_investments.some(i=>i.email===EMAIL&&i.offering_id==="the-blend"&&["funding","active","paid_out"].includes(i.stage)))));
+    if(t==="records"&&["phases","gates","draws","ledger","updates","project"].includes(r.collection)) return canSee("the-blend"); return true; };
+  function canSee(oid){ if(isOwner) return true; if(!member) return false; const o=db.inv_offerings.find(x=>x.id===oid); if(!o) return false;
+    if(db.inv_investments.some(i=>i.offering_id===oid&&i.email===EMAIL)) return true;
+    const has=s=>db.inv_access.some(a=>a.email===EMAIL&&a.scope===s); return o.status!=="draft"&&has("brand:"+o.brand)&&has(o.id); }
   let uid=100; const id=()=>"x"+(uid++);
+  if(/[?&]committed=1/.test(location.search)) db.inv_investments.forEach(i=>{ if(i.email==="josephappeah@gmail.com"&&i.offering_id==="the-blend") i.stage="funding"; });
   window.__mockdb=db; window.__calls=[];
   function q(table){ const st={table,filters:[],ord:null,lim:null,op:"select",payload:null,ret:false};
     const run=()=>{ const rows=db[table]||(db[table]=[]); const match=r=>st.filters.every(([c,v])=>r[c]===v);
@@ -49,7 +67,8 @@
       if(st.op==="update"){ if(!isOwner) return {data:[],error:null}; const hit=rows.filter(match);
         hit.forEach(r=>{ if(table==="inv_investments"&&st.payload.stage&&st.payload.stage!==r.stage) r.stage_at=iso(now); Object.assign(r,st.payload); }); return {data:hit,error:null}; }
       if(st.op==="delete"){ const keep=rows.filter(r=>!match(r)); db[table]=keep; return {data:rows.filter(match),error:null}; }
-      if(st.op==="upsert"){ return {data:[st.payload],error:null}; }
+      if(st.op==="upsert"){ if(!isOwner&&table!=="records") return {data:null,error:{code:"42501",message:"row-level security"}};
+        [].concat(st.payload).forEach(p=>{ const k=table==="inv_settings"?"key":"id"; const ex=rows.find(r=>r[k]===p[k]); if(ex) Object.assign(ex,p); else rows.push(Object.assign({},p)); }); return {data:[].concat(st.payload),error:null}; }
       let out=rows.filter(r=>visible(table,r)&&match(r)).map(r=>Object.assign({},r));
       if(st.ord){ const [c,asc]=st.ord; out.sort((a,b)=>String(a[c]??"").localeCompare(String(b[c]??""))*(asc?1:-1)); }
       if(st.lim) out=out.slice(0,st.lim); return {data:out,error:null}; };
@@ -64,7 +83,7 @@
     inv_offering_totals:()=>{ const o={}; db.inv_investments.forEach(i=>{ const t=o[i.offering_id]=o[i.offering_id]||{offering_id:i.offering_id,committed:0,funded:0,investors:0};
       if(["docs_out","funding","active"].includes(i.stage)) t.committed+=i.amount; if(["active","paid_out"].includes(i.stage)) t.funded+=i.funded; }); return Object.values(o); },
     inv_seen:()=>null, inv_mark_read:a=>{ db.inv_messages.forEach(m=>{ if(m.email===EMAIL&&m.topic===a.p_topic&&m.sender!==EMAIL) m.read_at=iso(now); }); },
-    inv_express_interest:a=>{ const o=db.inv_offerings.find(x=>x.id===a.p_offering); if(a.p_amount<o.minimum) throw "below the minimum";
+    inv_express_interest:a=>{ const o=db.inv_offerings.find(x=>x.id===a.p_offering); if(!canSee(a.p_offering)||["coming_soon","draft","closed","full"].includes(o.status)) throw "offering is not open"; if(a.p_amount<o.minimum) throw "below the minimum";
       let i=db.inv_investments.find(x=>x.email===EMAIL&&x.offering_id===a.p_offering&&!["declined","withdrawn","paid_out"].includes(x.stage));
       if(i){ if(i.stage!=="interested") throw "already past the interest step"; Object.assign(i,{amount:a.p_amount,questions:a.p_questions}); }
       else db.inv_investments.push(i={id:id(),email:EMAIL,offering_id:a.p_offering,stage:"interested",amount:a.p_amount,funded:0,paid_to_date:0,details:{},suitability:{},questions:a.p_questions,terms_pref:a.p_pref,stage_at:iso(now),created_at:iso(now)}); return i.id; },
