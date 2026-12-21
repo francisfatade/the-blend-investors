@@ -54,7 +54,25 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* shell */
 .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100%;background:linear-gradient(to right,var(--rail) 248px,transparent 248px)}
-.rail{background:var(--rail);color:var(--rail-ink);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px;padding:26px 18px 18px max(18px,env(safe-area-inset-left,0px))}
+.rail{background:var(--rail);color:var(--rail-ink);position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;gap:22px;padding:26px 18px 18px max(18px,env(safe-area-inset-left,0px))}
+.rail>*{flex:none}
+/* the links scroll; the account box (name, view switch, sign out) stays pinned at the bottom */
+.rail>.nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rail-line) transparent;margin:0 -6px;padding:0 6px}
+.rail>.nav::-webkit-scrollbar{width:6px}.rail>.nav::-webkit-scrollbar-thumb{background:var(--rail-line);border-radius:3px}
+.rail .who{margin-top:0}
+/* shorter laptop screens: tighter rail so everything fits, and it scrolls if it still doesn't */
+@media (min-width:901px) and (max-height:860px){
+  .rail{gap:14px;padding-top:18px}
+  .rail .mark svg{display:none}.rail .mark h1{font-size:24px}
+  .nav a{padding:6px 10px;font-size:14px}
+  .rail .who{gap:8px;padding-top:10px}
+  .railcall{margin-bottom:8px;padding:7px 10px}
+}
+@media (min-width:901px) and (max-height:700px){
+  .rail .mark span{display:none}
+  .nav a{padding:5px 10px}
+  .railcall{display:none}
+}
 .rail .mark{display:flex;flex-direction:column;gap:4px;padding:0 6px}
 .rail .mark svg{width:46px;height:22px;margin-bottom:6px}
 .rail .mark svg path{fill:none;stroke:var(--oak);stroke-width:1.6}
@@ -711,7 +729,7 @@ function renderShell(){
   $("#topbar").replaceChildren(h("div",null,h("h2",{text:t[1]}),h("p",{text:t[2]})),actions);
   const who=$("#who"); who.replaceChildren();
   if(S.me){
-    who.append(h("a",{class:"railcall",href:"tel:"+CONTACT.tel},h("span",{text:"Questions? Call FatAtelier"}),h("b",{text:CONTACT.phone})));
+    if(!S.isOwner||S.preview) who.append(h("a",{class:"railcall",href:"tel:"+CONTACT.tel},h("span",{text:"Questions? Call FatAtelier"}),h("b",{text:CONTACT.phone})));
     who.append(h("div",{class:"who-row"},h("img",{src:S.me.avatarUrl,alt:""}),h("div",null,h("b",{text:S.me.name||"You"}),h("span",{text:S.isOwner?(S.preview?"Previewing the investor view":S.isAdmin?"Staff":"Developer"):"Investor"}))));
     who.append(h("div",{style:"display:flex;gap:14px"},h("button",{class:"signout",onclick:changePasswordSheet},"Change password"),h("button",{class:"signout",onclick:async()=>{ await S.sb.auth.signOut(); location.reload(); }},"Sign out")));
     if(S.isOwner) who.append(h("div",{class:"switch",role:"group","aria-label":"View as"},

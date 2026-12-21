@@ -180,3 +180,5 @@ Not done yet
   - New tabs: Payments and Contracts & files. **See what they see** opens that investor's own portfolio.
 - **Investor portfolio**: "Your earlier investments" card (paid to you, still owed, payments, contract), plus their contracts and files.
 - Follow-ups remind staff 5 days before a monthly interest payment is due on a program still paying.
+- **Side menu on shorter screens**: the account box (name, view switch, Change password, Sign out) is now pinned at the bottom of the left menu, and only the links scroll. Sign out is always visible and clickable, tested at 1440×900, 1366×768, 1280×650, 1280×560, 1024×600 and 1366×500. On short screens the menu is tighter. The "Questions? Call FatAtelier" box no longer shows on the owner/staff side.
+- **Demo investor** in the live DB: "Demo Investor (sample)", demo.investor@example.com, tagged `demo`. Delete it by removing that member; its programs, payments, files and access go with it. Its investments need deleting too: `delete from inv_investments where email='demo.investor@example.com'`.
