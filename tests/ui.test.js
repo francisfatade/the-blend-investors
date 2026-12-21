@@ -154,17 +154,17 @@ async function investorSweep(page, label) {
   await investorSweep(page, "phone");
   await ctx.close();
 
-  // ---------- Dami: new interest in Quick Capital ----------
-  ({ ctx, page } = await open(browser, "dami"));
+  // ---------- Kemi: new interest in Quick Capital ----------
+  ({ ctx, page } = await open(browser, "kemi"));
   await nav(page, "opps");
   await page.evaluate(() => { P.brand = "fatatelier"; go("projects"); }); await page.waitForTimeout(200);
-  check("Dami: no project switched on, so Coming soon shows the placeholder", /More projects will open here/.test(await text(page)) && !/Next project/.test(await text(page)));
-  await page.evaluate(async () => { __mockdb.inv_access = __mockdb.inv_access.filter((a) => !(a.email === "damilola.a@xtrimcabinets.com" && a.scope === "brand:xtrim")); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
-  await page.evaluate(async () => { const keep = __mockdb.inv_access.slice(); __mockdb.inv_access = keep.filter((a) => !(a.email === "damilola.a@xtrimcabinets.com" && a.scope === "the-blend")); __mockdb.inv_investments.forEach((i) => { if (i.email === "damilola.a@xtrimcabinets.com") i.email = "x@x"; }); await pLoad(); render(); window.__keep = keep; }); await page.waitForTimeout(200);
-  check("Blend switched off: The Blend room leaves Dami's menu", !/The Blend room/.test(await page.locator("#nav").innerText()));
-  await page.evaluate(async () => { __mockdb.inv_access = window.__keep; __mockdb.inv_investments.forEach((i) => { if (i.email === "x@x") i.email = "damilola.a@xtrimcabinets.com"; }); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
-  check("Xtrim switched off: Quick Capital disappears for Dami", await page.locator(".choice.xtrim").count() === 0 && await page.locator(".choice.fatatelier").count() === 1);
-  await page.evaluate(async () => { __mockdb.inv_access.push({ email: "damilola.a@xtrimcabinets.com", scope: "brand:xtrim" }); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
+  check("Kemi: no project switched on, so Coming soon shows the placeholder", /More projects will open here/.test(await text(page)) && !/Next project/.test(await text(page)));
+  await page.evaluate(async () => { __mockdb.inv_access = __mockdb.inv_access.filter((a) => !(a.email === "kemi.bello@example.com" && a.scope === "brand:xtrim")); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
+  await page.evaluate(async () => { const keep = __mockdb.inv_access.slice(); __mockdb.inv_access = keep.filter((a) => !(a.email === "kemi.bello@example.com" && a.scope === "the-blend")); __mockdb.inv_investments.forEach((i) => { if (i.email === "kemi.bello@example.com") i.email = "x@x"; }); await pLoad(); render(); window.__keep = keep; }); await page.waitForTimeout(200);
+  check("Blend switched off: The Blend room leaves Kemi's menu", !/The Blend room/.test(await page.locator("#nav").innerText()));
+  await page.evaluate(async () => { __mockdb.inv_access = window.__keep; __mockdb.inv_investments.forEach((i) => { if (i.email === "x@x") i.email = "kemi.bello@example.com"; }); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
+  check("Xtrim switched off: Quick Capital disappears for Kemi", await page.locator(".choice.xtrim").count() === 0 && await page.locator(".choice.fatatelier").count() === 1);
+  await page.evaluate(async () => { __mockdb.inv_access.push({ email: "kemi.bello@example.com", scope: "brand:xtrim" }); await pLoad(); go("opps"); }); await page.waitForTimeout(200);
   await page.locator(".choice.xtrim").click(); await page.waitForTimeout(200);
   await page.locator(".stickybar .btn.bronze").click();
   await page.fill("#is-amt", "5000"); await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(200);
@@ -186,12 +186,12 @@ async function investorSweep(page, label) {
   check("Lower limit saved and the owner gets the over-limit warning", await page.evaluate(() => __mockdb.inv_settings.find((s) => s.key === "qc_limit").value === 15000) && /over your \$15,000 limit/.test(await text(page)));
   await page.locator(".qc-limit").screenshot({ path: path.join(OUT, "08a-owner-qc-limit.png") });
   await page.fill("#qc-limit", "150,000"); await page.getByRole("button", { name: "Save limit" }).click(); await page.waitForTimeout(300);
-  await page.evaluate(() => { P.person = "damilola.a@xtrimcabinets.com"; P.personTab = "timeline"; go("person"); }); await page.waitForTimeout(250);
+  await page.evaluate(() => { P.person = "kemi.bello@example.com"; P.personTab = "timeline"; go("person"); }); await page.waitForTimeout(250);
   check("Investor record has What they see switches", /What they see/.test(await text(page)) && await page.locator(".sw[role=switch]").count() >= 4);
   await page.locator(".sw[role=switch]", { hasText: "The Blend" }).click(); await page.waitForTimeout(300);
-  check("Switching The Blend off for Dami removes it", await page.evaluate(() => !__mockdb.inv_access.some((a) => a.email === "damilola.a@xtrimcabinets.com" && a.scope === "the-blend")) && (await page.locator(".sw[role=switch]", { hasText: "The Blend" }).getAttribute("aria-checked")) === "false");
+  check("Switching The Blend off for Kemi removes it", await page.evaluate(() => !__mockdb.inv_access.some((a) => a.email === "kemi.bello@example.com" && a.scope === "the-blend")) && (await page.locator(".sw[role=switch]", { hasText: "The Blend" }).getAttribute("aria-checked")) === "false");
   await page.locator(".sw[role=switch]", { hasText: "The Blend" }).click(); await page.waitForTimeout(300);
-  check("And back on", await page.evaluate(() => __mockdb.inv_access.some((a) => a.email === "damilola.a@xtrimcabinets.com" && a.scope === "the-blend")));
+  check("And back on", await page.evaluate(() => __mockdb.inv_access.some((a) => a.email === "kemi.bello@example.com" && a.scope === "the-blend")));
   await page.locator(".acc").screenshot({ path: path.join(OUT, "10a-owner-access-switches.png") });
   await nav(page, "offerings");
   await page.getByRole("button", { name: "Add a project" }).click(); await page.fill("#np-name", "Hanford Street lofts");
@@ -201,9 +201,9 @@ async function investorSweep(page, label) {
   check("Overview: capital at work $20K", /\$20K/.test(t));
   check("Needs you: follow-up you set", /Send the term sheet/.test(t));
   check("Needs you: unanswered message", /Reply to Joseph Appeah about The Blend/.test(t));
-  check("Needs you: call Dami (2 days)", /Call Dami Afolabi about The Blend/.test(t));
+  check("Needs you: call Kemi (2 days)", /Call Kemi Bello about The Blend/.test(t));
   check("Needs you: introduction to review", /introduction of Ada Okafor/.test(t));
-  check("Needs you: Dami not seen in 30+ days", /hasn’t opened the portal/.test(t));
+  check("Needs you: Kemi not seen in 30+ days", /hasn’t opened the portal/.test(t));
   await shot(page, "08-owner-overview");
   await nav(page, "pipeline"); t = await text(page);
   check("Pipeline has all seven columns", ["Introduced", "Invited", "Interested", "Call done", "Docs out", "Funding", "Active"].every((c) => t.includes(c)));
@@ -214,7 +214,7 @@ async function investorSweep(page, label) {
   check("Moving to Funding asks for wire instructions first", await page.locator(".sheet").count() === 1 && /Wire instructions/.test(await page.locator(".sheet").innerText()));
   await page.fill("#is-wire", "Bank: Test Bank\nAccount: The Blend LLC"); await page.getByRole("button", { name: "Save", exact: true }).click(); await page.waitForTimeout(300);
   await nav(page, "investors"); t = await text(page);
-  check("Investors list", /Joseph Appeah/.test(t) && /Dami Afolabi/.test(t));
+  check("Investors list", /Joseph Appeah/.test(t) && /Kemi Bello/.test(t));
   await page.getByRole("button", { name: "Open" }).last().click(); await page.waitForTimeout(200); t = await text(page);
   check("Investor record with timeline and actions", /Log a call/.test(t) && /Timeline/.test(t));
   await page.getByRole("button", { name: "Log a call" }).click(); await page.fill("#t-body", "Talked about The Blend permit timing.");
@@ -360,6 +360,71 @@ async function investorSweep(page, label) {
     check(`[${label}] Eye button is thumb-sized`, await page.locator(".pw-eye").evaluate((b) => b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44));
     await ctx.close();
   }
+  // ---------- Past investors: Kemi's earlier monthly-interest program ----------
+  ({ ctx, page } = await open(browser, "kemi"));
+  await nav(page, "portfolio"); await page.waitForTimeout(250); t = await text(page);
+  check("Past investor sees Your earlier investments", /Your earlier investments/.test(t) && /Monthly interest program/.test(t));
+  check("Past investor sees paid $3,600 and $31,200 still owed (8 months at 2% on $30,000, 6 paid)", /Paid to you\s*\$3,600/i.test(t) && /Still owed to you\s*\$31,200/i.test(t));
+  await page.locator(".pastitem summary").first().click(); await page.waitForTimeout(150); t = await text(page);
+  check("Opening it shows the payments, the stop date, the note and the signed contract", /Interest stopped/.test(t) && /Nov 1, 2025/.test(t) && /Interest paused from November/.test(t) && /Signed investment agreement/.test(t));
+  check("Files marked Only you stay hidden from the investor", !/Internal ID check/.test(t));
+  await shot(page, "20-investor-earlier");
+  await ctx.close();
+  ({ ctx, page } = await open(browser, "kemi", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  await nav(page, "portfolio"); await page.waitForTimeout(250); await page.locator(".pastitem summary").first().click(); await page.waitForTimeout(150);
+  check("Phone: earlier investments fit without sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await shot(page, "21-phone-investor-earlier");
+  await ctx.close();
+
+  ({ ctx, page } = await open(browser, "dami"));
+  check("Dami (staff) gets the owner back office", (await page.locator("#topbar h2").innerText()) === "Overview" && await page.evaluate(() => S.isOwner && S.isAdmin));
+  await nav(page, "investors"); t = await text(page);
+  check("Staff are not listed as investors", !/Dami Afolabi/.test(await page.locator(".card").first().innerText()) && /Staff with full investor access: Dami Afolabi/.test(t) && /Kemi Bello/.test(t) && /Monthly interest program payments stopped/.test(t));
+  await page.evaluate(() => openPerson("kemi.bello@example.com")); await page.waitForTimeout(250); t = await text(page);
+  check("Investor record: Their account with invested, paid, still owed", /Their account/.test(t) && /Paid to them\s*\$3,600/i.test(t) && /Still owed\s*\$31,200/i.test(t));
+  await shot(page, "22-staff-investor-account");
+  await page.locator(".acct-row").first().click(); await page.waitForTimeout(200); let sh = await page.locator(".sheet").innerText();
+  check("Program sheet: rate, interest owed $1,200, payments and contract", /2% a month/.test(sh) && /Interest still owed\s*\$1,200/.test(sh) && /Signed investment agreement/.test(sh) && (sh.match(/Monthly interest/g) || []).length >= 6);
+  await page.locator(".sheet").screenshot({ path: path.join(OUT, "23-staff-program-sheet.png") });
+  await page.getByRole("button", { name: "Add monthly payments" }).click(); await page.waitForTimeout(150);
+  await page.fill("#pm-from", "2025-10-01"); await page.fill("#pm-to", "2025-11-01"); await page.waitForTimeout(100);
+  check("Monthly payments preview counts 2 payments of $600", /2 payments of \$600/.test(await page.locator(".sheet").innerText()));
+  await page.getByRole("button", { name: "Add them" }).click(); await page.waitForTimeout(300);
+  sh = await page.locator(".sheet").innerText();
+  check("After catching up, interest owed is $0 and $30,000 is left", /Interest still owed\s*\$0/.test(sh) && /Left to pay\s*\$30,000/.test(sh));
+  await page.getByRole("button", { name: "Move them over" }).click(); await page.waitForTimeout(150);
+  check("Move over starts with what's left ($30,000)", (await page.inputValue("#mv-amount")) === "30,000");
+  await page.selectOption("#mv-off", "quick-capital"); await page.getByRole("button", { name: "Move over", exact: true }).click(); await page.waitForTimeout(400);
+  check("Moving creates a Quick Capital investment for $30,000 and marks the old program Moved", await page.evaluate(() => { const n = __mockdb.inv_investments.find((i) => i.email === "kemi.bello@example.com" && i.offering_id === "quick-capital"); const p = __mockdb.inv_past[0]; return !!n && n.amount === 30000 && n.stage === "docs_out" && n.details.from_past === "pp1" && p.status === "moved" && p.moved_to === n.id; }));
+  await page.evaluate(() => closeSheet()); await page.waitForTimeout(150);
+  await page.getByRole("button", { name: "Add a past investment" }).click(); await page.waitForTimeout(150);
+  await page.fill("#pp-program", "2024 cabinet loan"); await page.fill("#pp-amount", "12,000"); await page.fill("#pp-start", "2024-06-15"); await page.fill("#pp-rate", "10"); await page.selectOption("#pp-period", "year");
+  await page.getByRole("button", { name: "Add", exact: true }).click(); await page.waitForTimeout(300);
+  check("Staff add a past investment (10% a year)", await page.evaluate(() => __mockdb.inv_past.some((p) => p.program === "2024 cabinet loan" && p.amount === 12000 && Math.abs(p.rate - 0.1) < 1e-9 && p.rate_period === "year")) && /2024 cabinet loan/.test(await page.locator(".sheet").innerText()));
+  await page.getByRole("button", { name: "Upload", exact: true }).click(); await page.waitForTimeout(150);
+  await page.setInputFiles("#fs-file", { name: "Cabinet-loan_signed.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
+  check("Title fills from the file name", (await page.inputValue("#fs-title")) === "Cabinet loan signed");
+  await page.getByRole("button", { name: "Upload", exact: true }).last().click(); await page.waitForTimeout(300);
+  check("Contract uploads into the investor's own folder, linked to the program", await page.evaluate(() => __mockdb.inv_files.some((f) => f.title === "Cabinet loan signed" && f.path.startsWith("kemi.bello@example.com/contracts/") && f.past_id && f.kind === "contract")));
+  await page.evaluate(() => closeSheet()); await page.evaluate(() => { P.personTab = "documents"; render(); }); await page.waitForTimeout(150); t = await text(page);
+  check("Contracts & files tab lists every file with who can see it", /Signed investment agreement/.test(t) && /Internal ID check/.test(t) && /Only you/.test(t) && /Cabinet loan signed/.test(t));
+  await page.evaluate(() => { P.personTab = "payments"; render(); }); await page.waitForTimeout(150);
+  check("Payments tab lists all 8 payments", /8 payments · \$4,800/.test(await text(page)));
+  await page.getByRole("button", { name: "See what they see" }).click(); await page.waitForTimeout(300); t = await page.locator("#shell").innerText();
+  check("See what they see shows Kemi's own portfolio", /Seeing what Kemi Bello sees/.test(t) && /Your earlier investments/.test(t) && /2024 cabinet loan/.test(t) && /Quick Capital/.test(t));
+  await shot(page, "24-staff-sees-what-they-see");
+  await page.getByRole("button", { name: "Back to their record" }).click(); await page.waitForTimeout(200);
+  check("Back to their record", /Their account/.test(await text(page)));
+  await ctx.close();
+  ({ ctx, page } = await open(browser, "dami", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  await page.evaluate(() => openPerson("kemi.bello@example.com")); await page.waitForTimeout(250);
+  check("Phone: investor account fits without sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await shot(page, "25-phone-staff-account");
+  await page.locator(".acct-row").first().click(); await page.waitForTimeout(200);
+  check("Phone: program sheet fits", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: path.join(OUT, "26-phone-program-sheet.png") });
+  await ctx.close();
+
   check("Web app manifest is linked", /rel="manifest"/.test(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) && JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8")).display === "standalone");
 
   await browser.close();

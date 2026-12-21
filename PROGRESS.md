@@ -166,3 +166,17 @@ Not done yet
 - **The Blend:** status line "Permits in progress · Construction starts mid-February 2027"; owner setting "Allocation left ($)" shows "Limited allocation · $X left" by the Invest button when set. Stored text now uses the $1.1M sale; land partner shown as $200,000 in all ($100K during construction from the raise, $100K at sale), per the signed JV record. Solar is gone from the headline items.
 - **Documents unlock after commitment.** Each document has an owner setting: Off (default), Before they commit, After they commit. Enforced in RLS and the storage policy; "committed" = the investment is at Funding, Active or Paid out. The signed JV (already in private storage) is Off; the design presentation is After. Verified on the real database (rolled back).
 - **Dec 21: intro film switched off** at Francis’s request. `FILM_ON=false` in portal.js; set it to true to bring the film back. The home page shows the still picture as before.
+
+## Dec 21, 2026 — Past investors and the staff back office
+- **Dami is staff** (members.role `admin`): `is_owner()` now covers owner and admin, so Dami has the full back office. Reversible with `update members set role='investor' where email='damilola.a@xtrimcabinets.com'`.
+- **New tables** (migration `inv_past_investors`, file `supabase/migrations/20261221b_past_investors.sql`):
+  - `inv_past`: earlier programs (program, brand, amount, rate a month or a year, start date, interest stopped on, status paying/paused/finished/moved, note the investor sees, visible).
+  - `inv_payments`: every payment (interest or money back), for past programs or portal investments.
+  - `inv_files`: contracts and files in `investor-files/<email>/contracts/`, each with a "they can see it" switch.
+- RLS: staff see and edit everything; an investor reads only their own visible rows. Tested on the live DB inside a rolled-back transaction.
+- **Investor record → Their account**: Invested, Paid to them, Still owed, Monthly interest; each earlier program opens with the rate, interest earned/paid/owed, left to pay, the payment list, and contracts.
+  - Add a payment, or add a run of monthly payments in one go.
+  - **Move them over**: creates a Quick Capital or project investment for what's left (papers to sign, or starting now), marks the old program Moved, and switches on access.
+  - New tabs: Payments and Contracts & files. **See what they see** opens that investor's own portfolio.
+- **Investor portfolio**: "Your earlier investments" card (paid to you, still owed, payments, contract), plus their contracts and files.
+- Follow-ups remind staff 5 days before a monthly interest payment is due on a program still paying.

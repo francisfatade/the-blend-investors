@@ -712,7 +712,7 @@ function renderShell(){
   const who=$("#who"); who.replaceChildren();
   if(S.me){
     who.append(h("a",{class:"railcall",href:"tel:"+CONTACT.tel},h("span",{text:"Questions? Call FatAtelier"}),h("b",{text:CONTACT.phone})));
-    who.append(h("div",{class:"who-row"},h("img",{src:S.me.avatarUrl,alt:""}),h("div",null,h("b",{text:S.me.name||"You"}),h("span",{text:S.isOwner?(S.preview?"Previewing the investor view":"Developer"):"Investor"}))));
+    who.append(h("div",{class:"who-row"},h("img",{src:S.me.avatarUrl,alt:""}),h("div",null,h("b",{text:S.me.name||"You"}),h("span",{text:S.isOwner?(S.preview?"Previewing the investor view":S.isAdmin?"Staff":"Developer"):"Investor"}))));
     who.append(h("div",{style:"display:flex;gap:14px"},h("button",{class:"signout",onclick:changePasswordSheet},"Change password"),h("button",{class:"signout",onclick:async()=>{ await S.sb.auth.signOut(); location.reload(); }},"Sign out")));
     if(S.isOwner) who.append(h("div",{class:"switch",role:"group","aria-label":"View as"},
       h("button",{"aria-pressed":String(!S.preview),onclick:()=>{S.preview=false;render();}},"Developer"),
@@ -895,8 +895,9 @@ function membersCard(){
     const {error}=await S.sb.from('members').insert({email:e,role:'investor',display_name:name.value.trim()||null});
     if(error){ err.textContent=error.code==='23505'?"That email is already on the list.":"That didn’t save. Try again."; return; }
     const nm=name.value.trim(); email.value=""; name.value=""; loadMembers(); passwordSheet({email:e,display_name:nm}); };
-  const rows=(S.members||[]).filter(m=>m.role!=='owner');
+  const rows=(S.members||[]).filter(m=>m.role!=='owner'&&m.role!=='admin'), staff=(S.members||[]).filter(m=>m.role==='admin');
   return h("div",{class:"card"},
+    staff.length?h("p",{class:"small muted",style:"margin:0",text:"Staff with full investor access: "+staff.map(m=>m.display_name||m.email).join(", ")}):null,
     h("div",{class:"card-head"},h("h3",{text:"Investors who can sign in"}),h("span",{class:"label",text:location.host?"Send them "+location.origin+location.pathname:""})),
     rows.length? h("div",{class:"tbl"},h("table",{style:"min-width:520px"},
       h("thead",null,h("tr",null,h("th",{text:"Name"}),h("th",{text:"Email"}),h("th",{text:"Added"}),h("th"))),
@@ -1701,7 +1702,7 @@ async function boot(){
   const meRow=(mem||[]).find(m=>m.email===email);
   if(!meRow){ showGate("notmember",email); return; }
   try{ if(location.hash&&/access_token|refresh_token/.test(location.hash)) history.replaceState(null,"",location.pathname); }catch(_){}
-  S.isOwner=meRow.role==="owner"; S.canEdit=S.isOwner; S.canWrite=true;
+  S.isOwner=meRow.role==="owner"||meRow.role==="admin"; S.isAdmin=meRow.role==="admin"; S.canEdit=S.isOwner; S.canWrite=true;
   S.me={id:email,name:meRow.display_name||"",email,avatarUrl:initialsAvatar(meRow.display_name,email),isOwner:S.isOwner,canEdit:S.isOwner};
   S.user={ async profiles(ids){ const {data}=await sb.rpc("member_names"); const map={}; (data||[]).forEach(m=>map[m.email]=m);
     const out={}; ids.forEach(id=>{ const m=map[id]; out[id]={id,name:(m&&m.display_name)||"",avatarUrl:initialsAvatar(m&&m.display_name,id),isMe:id===email}; }); return out; } };

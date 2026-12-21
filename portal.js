@@ -3,7 +3,7 @@
    toast, field, empty, render, go, schedule, M, CONTACT, passwordSheet, makePassword). Money math lives in terms.js.
    Data: Supabase tables inv_offerings, inv_investments, inv_messages, inv_introductions, inv_touches and members. */
 
-const P = { offerings:[], investments:[], messages:[], intros:[], touches:[], totals:{}, loaded:false,
+const P = { offerings:[], investments:[], past:[], payments:[], files:[], messages:[], intros:[], touches:[], totals:{}, loaded:false,
   opp:null, inv:null, person:null, topic:null, personTab:"timeline", seenTopics:{} };
 S.P = P;
 
@@ -42,6 +42,9 @@ const me = () => (S.me&&S.me.email)||"";
 const firstName = n => (n||"").trim().split(/\s+/)[0]||"";
 const memberName = email => { const m=(S.members||[]).find(x=>x.email===email); return (m&&m.display_name)||email; };
 const isInvestorView = () => !S.isOwner || S.preview;
+const isStaff = m => m&&(m.role==="owner"||m.role==="admin");
+/* whose portfolio the investor view shows: yours, or the investor you chose with "See what they see" */
+const viewEmail = () => S.preview ? (S.previewAs||"") : me();
 
 /* ---------- data ---------- */
 async function pLoad(){
@@ -55,6 +58,8 @@ async function pLoad(){
   if(o.error){ console.warn("portal load",o.error); }
   P.offerings=o.data||[]; P.investments=i.data||[]; P.messages=m.data||[]; P.intros=n.data||[];
   P.totals=Object.fromEntries((t.data||[]).map(x=>[x.offering_id,x])); if(tc) P.touches=tc.data||[];
+  const [pa,py,fi]=await Promise.all([sb.from("inv_past").select("*").order("start_date"),sb.from("inv_payments").select("*").order("paid_on"),sb.from("inv_files").select("*").order("created_at",{ascending:false})]);
+  P.past=(pa&&pa.data)||[]; P.payments=(py&&py.data)||[]; P.files=(fi&&fi.data)||[];
   P.loaded=true; schedule();
 }
 async function rpc(name,args,ok){
@@ -96,7 +101,7 @@ function threads(){
 function bizDaysSince(iso){ if(!iso) return 0; let d=new Date(iso), n=0; const now=new Date(); while(d<now){ d.setDate(d.getDate()+1); if(d<=now&&d.getDay()%6) n++; } return n; }
 function reminders(){
   const out=[], t=today(), add=(o)=>out.push(o);
-  const people=(S.members||[]).filter(m=>m.role!=="owner");
+  const people=(S.members||[]).filter(m=>!isStaff(m));
   for(const m of people) if(m.next_follow_up) add({due:m.next_follow_up, rank:1, kind:"Follow-up", title:m.follow_up_note||"Follow up", who:m.email, go:()=>openPerson(m.email)});
   for(const th of threads()) if(th.waiting) add({due:bizDaysSince(th.last.created_at)>=1?t:th.last.created_at.slice(0,10), rank:2, kind:"Reply", title:"Reply to "+memberName(th.email)+" about "+topicName(th.topic), who:th.email, go:()=>{P.topic=th.email+"|"+th.topic; go("messages");}});
   for(const i of P.investments){ const o=offById(i.offering_id), nm=memberName(i.email), age=daysSince(i.stage_at);
@@ -108,6 +113,7 @@ function reminders(){
     if(i.stage==="active"&&i.funded_at){ const pos=TERMS.position(i,o,t);
       if(pos.qc&&pos.nextPay) add({due:addDays(pos.nextPay,-10), rank:7, kind:"Payment", title:`Plan ${nm}’s ${usd(pos.monthlyPay)} Quick Capital payment, due ${fdate(pos.nextPay)}`, who:i.email, go:()=>investmentSheet(i)});
       if(!pos.qc&&pos.maturity) add({due:addDays(pos.maturity,-10), rank:7, kind:"Payment", title:`${nm}’s ${o.name} loan matures ${fdate(pos.maturity)}`, who:i.email, go:()=>investmentSheet(i)}); } }
+  for(const p of P.past) if(p.status==="paying"){ const x=pastPos(p); if(x.next) add({due:addDays(x.next,-5), rank:7, kind:"Payment", title:`Pay ${memberName(p.email)} ${usd(x.monthly)} interest on ${p.program}, due ${fdate(x.next)}`, who:p.email, go:()=>openPerson(p.email)}); }
   const reqs=(S.draws||[]).filter(d=>d.status==="requested");
   for(const d of reqs) add({due:addDays(d.requestedAt||t,2), rank:6, kind:"Draw", title:"Nudge investors on a draw waiting for approval", go:()=>go("draws")});
   for(const n of P.intros) if(n.status==="new") add({due:addDays(n.created_at,2), rank:5, kind:"Introduction", title:`Review ${memberName(n.introduced_by)}’s introduction of ${n.name}`, go:()=>go("pipeline")});
@@ -159,14 +165,14 @@ const statusChip = o => ({coming_soon:chip("Coming soon",""),open:chip("Open now
 /* ================= INVESTOR: PORTFOLIO ================= */
 function vPortfolio(){
   if(!P.loaded) return noDb();
-  const mine=P.investments.filter(i=>i.email===(S.preview?"":me())&&OPEN_STAGES.concat(["paid_out"]).includes(i.stage));
+  const mine=P.investments.filter(i=>i.email===viewEmail()&&OPEN_STAGES.concat(["paid_out"]).includes(i.stage));
   const pos=mine.map(i=>({i,o:offById(i.offering_id),p:TERMS.position(i,offById(i.offering_id),today())}));
   const sum=f=>pos.reduce((a,x)=>a+f(x),0);
   const figs=h("div",{class:"figs figs4"},
     fig("Committed",usdK(sum(x=>x.i.stage==="active"?0:+x.i.amount)),"Not yet funded"),
     fig("Funded",usdK(sum(x=>+x.i.funded||0)),"Money at work",true),
     fig("Earned to date",usd(sum(x=>x.p.earned)),"Updates daily"),
-    fig("Paid to you",usd(sum(x=>+x.i.paid_to_date||0)),"So far"));
+    fig("Paid to you",usd(sum(x=>+x.i.paid_to_date||0)+P.past.filter(p=>p.email===viewEmail()&&p.visible!==false).reduce((a,p)=>a+pastPos(p).paid,0)),"So far"));
   const needs=investorNeeds(mine);
   const cards=pos.length? h("div",{class:"invcards"},...pos.map(({i,o,p})=>h("button",{class:"invcard",onclick:()=>{P.inv=i.id;go("inv");}},
       art(o,"sm"),
@@ -178,11 +184,11 @@ function vPortfolio(){
           h("div",null,h("span",{class:"label",text:i.stage==="active"?(p.qc?"Next payment":"Matures"):"Next step"}),h("b",{text:i.stage==="active"?(qcSales(o)?((qcPlan(i,o).min.rows.find(x=>x.date>today())||{}).date?fdate(qcPlan(i,o).min.rows.find(x=>x.date>today()).date):"Complete"):p.qc?fdate(p.nextPay):fdate(p.maturity)):nextStepText(i)})))))))
     : empty("No investments yet","Choose one of the two ways to invest. Nothing is owed until you sign the attorney’s papers and send money.",h("button",{class:"btn bronze",onclick:()=>go("opps")},"See the two ways to invest"));
   const ups=[...(S.updates||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,3);
-  return [figs, needs, h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investments"}),pos.length?h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"Invest more"):null),cards),
+  return [figs, needs, pastCard(), h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investments"}),pos.length?h("button",{class:"btn ghost sm",onclick:()=>go("opps")},"Invest more"):null),cards),
     h("div",{class:"cols c2"},
       h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Latest updates"}),h("button",{class:"btn ghost sm",onclick:()=>go("updates")},"All updates")),
         ups.length?h("div",{class:"mfeed"},...ups.map(u=>h("article",null,h("time",{text:fdate(u.date)+" · The Blend"}),h("b",{text:u.title}),h("p",{text:(u.body||"").split("\n")[0]})))):h("p",{class:"muted",text:"Updates from the site and the shop appear here."})),
-      introduceCard())];
+      introduceCard()), myFilesCard()];
 }
 function nextStepText(i){ return ({interested:"A call with us",call_done:"Your details",docs_out:"Sign the papers",funding:i.wire_sent_at?"Confirming arrival":"Send the wire"})[i.stage]||"—"; }
 function investorNeeds(mine){
@@ -428,8 +434,8 @@ function demoBar(){
     h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn ghost sm",disabled:k<=1?"":null,onclick:()=>setDemoStep(k-1)},"← Previous step"),
       h("button",{class:"btn bronze sm",disabled:k>=6?"":null,onclick:()=>setDemoStep(k+1)},k>=6?"Last step":"Next step →")));
 }
-function enterInvestorView(t){ S.preview=true; go(t||"portfolio"); toast("Showing what your investors see."); }
-function leaveInvestorView(){ S.preview=false; go("home"); }
+function enterInvestorView(t){ S.preview=true; S.previewAs=null; go(t||"portfolio"); toast("Showing what your investors see."); }
+function leaveInvestorView(){ const back=S.previewAs; S.preview=false; S.previewAs=null; if(back){ P.person=back; go("person"); } else go("home"); }
 
 function vInv(){
   const i=P.inv==="demo"&&isInvestorView()?P.demo:P.investments.find(x=>x.id===P.inv); if(!i) return vPortfolio();
@@ -555,7 +561,7 @@ function vMessages(){
   return h("div",{class:"msgs"},side,h("div",{class:"card msgcard"},h("div",{class:"card-head"},h("h3",{text:investor?(cur.topic==="general"?"General":offById(cur.topic).name):memberName(cur.email)}),h("span",{class:"label",text:investor?"With FatAtelier":topicName(cur.topic)})),conv,h("div",{class:"composer"},box,send)));
 }
 function newThreadSheet(){
-  const who=h("select",{id:"nt-who"},...(S.members||[]).filter(m=>m.role!=="owner").map(m=>h("option",{value:m.email,text:(m.display_name||m.email)})));
+  const who=h("select",{id:"nt-who"},...(S.members||[]).filter(m=>!isStaff(m)).map(m=>h("option",{value:m.email,text:(m.display_name||m.email)})));
   const topic=h("select",{id:"nt-topic"},h("option",{value:"general",text:"General"}),...P.offerings.map(o=>h("option",{value:o.id,text:o.name})));
   const body=h("textarea",{id:"nt-body",rows:"4"});
   const send=h("button",{class:"btn bronze",onclick:async()=>{ if(!body.value.trim()) return; const ok=await ownerWrite(S.sb.from("inv_messages").insert({email:who.value,topic:topic.value,sender:me(),body:body.value.trim()}),"Sent");
@@ -637,7 +643,7 @@ function vFollowups(){
 function boardCards(col){
   if(col==="introduced") return P.intros.filter(n=>n.status==="new"||n.status==="hold").map(n=>({kind:"intro",n,since:n.created_at}));
   if(col==="invited"){ const withInv=new Set(P.investments.filter(i=>OPEN_STAGES.includes(i.stage)).map(i=>i.email));
-    return (S.members||[]).filter(m=>m.role!=="owner"&&!withInv.has(m.email)).map(m=>({kind:"member",m,since:m.invited_at})); }
+    return (S.members||[]).filter(m=>!isStaff(m)&&!withInv.has(m.email)).map(m=>({kind:"member",m,since:m.invited_at})); }
   return P.investments.filter(i=>i.stage===col).map(i=>({kind:"inv",i,since:i.stage_at}));
 }
 function vPipeline(){
@@ -714,8 +720,9 @@ function investmentSheet(i,activate,needWire){
 /* ================= OWNER: INVESTORS ================= */
 function vInvestors(){
   if(!P.loaded) return noDb();
-  const rows=(S.members||[]).filter(m=>m.role!=="owner");
-  const summ=e=>{ const inv=P.investments.filter(i=>i.email===e&&OPEN_STAGES.includes(i.stage)); return inv.length?inv.map(i=>offById(i.offering_id).name+" "+STAGE[i.stage][0].toLowerCase()).join(", "):"Invited"; };
+  const rows=(S.members||[]).filter(m=>!isStaff(m));
+  const summ=e=>{ const inv=P.investments.filter(i=>i.email===e&&OPEN_STAGES.includes(i.stage)); const past=P.past.filter(p=>p.email===e&&p.status!=="moved").map(p=>p.program+" "+PAST_STATUS[p.status][0].toLowerCase());
+    const now=inv.map(i=>offById(i.offering_id).name+" "+STAGE[i.stage][0].toLowerCase()).concat(past); return now.length?now.join(", "):"Invited"; };
   return [h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your investors"}),h("span",{class:"label",text:rows.length+" people"})),
       rows.length?h("div",{class:"tbl"},h("table",{style:"min-width:640px"},h("thead",null,h("tr",null,...["Name","Where they are","Last seen","Next follow-up",""].map(x=>h("th",{text:x})))),
         h("tbody",null,...rows.map(m=>h("tr",null,h("td",null,h("b",{text:m.display_name||"—"}),h("div",{class:"small muted",text:m.email})),h("td",{text:summ(m.email)}),
@@ -726,15 +733,24 @@ function openPerson(email){ P.person=email; P.personTab="timeline"; go("person")
 function vPerson(){
   const m=(S.members||[]).find(x=>x.email===P.person); if(!m) return vInvestors();
   const inv=P.investments.filter(i=>i.email===m.email);
-  const tabs=[["timeline","Timeline"],["investments","Investments"],["documents","Documents"],["messages","Messages"]];
+  const tabs=[["timeline","Timeline"],["investments","Investments"],["payments","Payments"],["documents","Contracts & files"],["messages","Messages"]];
   const tl=P.touches.filter(t=>t.email===m.email).map(t=>({at:t.at,kind:t.kind,body:t.body,by:t.by}))
     .concat(P.messages.filter(x=>x.email===m.email).map(x=>({at:x.created_at,kind:"message",body:(x.sender===m.email?"They wrote: ":"You wrote: ")+x.body})))
     .concat([{at:m.invited_at,kind:"event",body:"Added to the investor list"}]).sort((a,b)=>b.at.localeCompare(a.at));
   let body;
   if(P.personTab==="timeline") body=h("ol",{class:"timeline"},...tl.map(t=>h("li",null,h("span",{class:"badge "+(t.kind==="call"?"good":t.kind==="stage"?"ink":""),text:t.kind}),h("div",null,h("p",{text:t.body||""}),h("time",{text:new Date(t.at).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})})))));
   else if(P.personTab==="investments") body=inv.length?h("div",{class:"todo"},...inv.map(i=>h("button",{class:"todo-row",onclick:()=>investmentSheet(i)},stageChip(i.stage),h("span",{class:"todo-t",text:offById(i.offering_id).name+" · "+usd(i.funded||i.amount)}),h("span",{class:"small muted",text:i.funded_at?"Funded "+fdate(i.funded_at):"Since "+fdate(i.stage_at)})))):h("p",{class:"muted",text:"No investments yet."});
-  else if(P.personTab==="documents") body=h("div",{class:"todo"},...inv.filter(i=>i.tax_form_path).map(i=>h("button",{class:"todo-row",onclick:async()=>{ const {data}=await S.sb.storage.from("investor-files").createSignedUrl(i.tax_form_path,600); if(data) window.open(data.signedUrl,"_blank"); }},chip("Tax form",""),h("span",{class:"todo-t",text:(i.details&&i.details.tax_form||"Tax form")+" for "+offById(i.offering_id).name})))
-    ,!inv.some(i=>i.tax_form_path)?h("p",{class:"muted",text:"No files yet. Tax forms they upload appear here."}):null);
+  else if(P.personTab==="documents"){ const fs=filesOf(m.email);
+    body=h("div",{class:"pastd"},h("div",{class:"pastd-h"},h("b",{text:"Contracts and files"}),h("button",{class:"btn bronze sm",onclick:()=>fileSheet(m)},"Upload a contract")),
+      fs.length?h("div",{class:"todo"},...fs.map(fileRow)):h("p",{class:"muted",style:"margin:0",text:"No contracts yet. Upload the ones they signed; choose whether they can see each one."}),
+      ...inv.filter(i=>i.tax_form_path).map(i=>h("button",{class:"todo-row",onclick:async()=>{ const {data}=await S.sb.storage.from("investor-files").createSignedUrl(i.tax_form_path,600); if(data) window.open(data.signedUrl,"_blank"); }},chip("Tax form",""),h("span",{class:"todo-t",text:(i.details&&i.details.tax_form||"Tax form")+" for "+offById(i.offering_id).name})))); }
+  else if(P.personTab==="payments"){ const pays=P.payments.filter(x=>x.email===m.email).slice().reverse();
+    const what=y=>y.past_id?((P.past.find(p=>p.id===y.past_id)||{}).program||"Earlier program"):offById((P.investments.find(i=>i.id===y.investment_id)||{}).offering_id).name;
+    body=h("div",{class:"pastd"},h("div",{class:"pastd-h"},h("b",{text:pays.length+" payments · "+usd(pays.reduce((a,y)=>a+(+y.amount||0),0))}),
+        inv.some(i=>i.stage==="active")?h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},...inv.filter(i=>i.stage==="active").map(i=>h("button",{class:"btn ghost sm",onclick:()=>paymentSheet(m,null,i)},"Add a "+offById(i.offering_id).name+" payment"))):null),
+      pays.length?h("div",{class:"tbl"},h("table",null,h("thead",null,h("tr",null,...["Date","Amount","For","What",""].map(t=>h("th",{text:t})))),
+        h("tbody",null,...pays.map(y=>h("tr",null,h("td",{text:fdate(y.paid_on)}),h("td",{text:usd(y.amount)}),h("td",{text:y.kind==="principal"?"Money back":"Interest"}),h("td",{text:what(y)}),h("td",{class:"muted",text:y.note||""}))))))
+      :h("p",{class:"muted",style:"margin:0",text:"No payments recorded yet. Add a past investment above to record what you paid before the portal."})); }
   else body=h("div",null,h("button",{class:"btn ghost sm",onclick:()=>{P.topic=threads().find(t=>t.email===m.email)?threads().find(t=>t.email===m.email).email+"|"+threads().find(t=>t.email===m.email).topic:null;go("messages");}},"Open messages"));
   return [h("div",null,h("button",{class:"btn ghost sm",onclick:()=>go("investors")},"← All investors")),
     h("div",{class:"card"},h("div",{class:"card-head"},h("div",null,h("h2",{class:"oh",text:m.display_name||m.email}),h("div",{class:"small muted",text:[m.email,m.phone,m.country].filter(Boolean).join(" · ")})),
@@ -747,6 +763,7 @@ function vPerson(){
         h("button",{class:"btn ghost sm",onclick:()=>followSheet(m)},"Set a follow-up"),
         m.next_follow_up?h("button",{class:"btn ghost sm",onclick:()=>ownerWrite(S.sb.from("members").update({next_follow_up:addDays(today(),7)}).eq("email",m.email),"Snoozed a week")},"Snooze 1 week"):null,
         h("button",{class:"btn ghost sm",onclick:()=>contactSheet(m)},"Edit contact"),h("button",{class:"btn ghost sm",onclick:()=>passwordSheet(m)},"Set password"))),
+    accountCard(m),
     accessCard(m),
     h("div",{class:"seg",role:"tablist"},...tabs.map(([k,l])=>h("button",{"aria-pressed":String(P.personTab===k),onclick:()=>{P.personTab=k;render();}},l))),
     h("div",{class:"card"},body)];
@@ -785,6 +802,232 @@ function contactSheet(m){
   const f={name:h("input",{id:"c-name",value:m.display_name||""}),phone:h("input",{id:"c-phone",type:"tel",value:m.phone||""}),country:h("input",{id:"c-country",value:m.country||""}),tags:h("input",{id:"c-tags",value:(m.tags||[]).join(", "),placeholder:"family friend, accredited confirmed"})};
   openSheet("Contact details",h("div",{class:"form"},field("Name",f.name),field("Phone",f.phone),field("Country",f.country),field("Tags",f.tags,"Separate with commas",true)),
     [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),h("button",{class:"btn bronze",onclick:async()=>{ if(await ownerWrite(S.sb.from("members").update({display_name:f.name.value.trim()||null,phone:f.phone.value.trim()||null,country:f.country.value.trim()||null,tags:f.tags.value.split(",").map(x=>x.trim()).filter(Boolean)}).eq("email",m.email),"Saved")) closeSheet(); }},"Save")]);
+}
+
+/* ================= PAST INVESTORS: earlier programs, payments, contracts ================= */
+/* Money that came in before the portal: what they put in, the rate, what we've paid, what's left, and the papers. */
+const PAST_STATUS={paying:["Paying","good"],paused:["Payments stopped","warn"],finished:["Finished",""],moved:["Moved to the portal","ink"]};
+const FILE_KIND={contract:"Contract",statement:"Statement",id:"ID",tax:"Tax form",other:"Other"};
+const r2=v=>Math.round((+v||0)*100)/100;
+function addMonths(iso,n){ const d=new Date(iso+"T12:00:00Z"), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+n);
+  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString().slice(0,10); }
+const monthlyRate=p=>p.rate_period==="year"?(+p.rate||0)/12:(+p.rate||0);
+const rateText=p=>(Math.round((+p.rate||0)*10000)/100)+"% a "+(p.rate_period==="year"?"year":"month");
+/* Interest builds monthly on what is still owed, from the start date until it stopped (or today). */
+function pastPos(p,asOf){
+  asOf=asOf||today(); const pays=P.payments.filter(x=>x.past_id===p.id), mr=monthlyRate(p);
+  const sum=k=>r2(pays.filter(x=>x.kind===k).reduce((a,x)=>a+(+x.amount||0),0));
+  const end=p.stopped_on&&p.stopped_on<asOf?p.stopped_on:asOf; let due=0,k=1,d;
+  while((d=addMonths(p.start_date,k))<=end&&k<600){ const back=pays.filter(x=>x.kind==="principal"&&x.paid_on<d).reduce((a,x)=>a+(+x.amount||0),0); due+=Math.max(0,+p.amount-back)*mr; k++; }
+  const interestPaid=sum("interest"), principalPaid=sum("principal"), principalLeft=r2(Math.max(0,+p.amount-principalPaid)), interestOwed=r2(Math.max(0,due-interestPaid));
+  const closed=p.status==="finished"||p.status==="moved";
+  return {mr,months:k-1,interestDue:r2(due),interestPaid,principalPaid,paid:r2(interestPaid+principalPaid),principalLeft,interestOwed,
+    left:closed?0:r2(principalLeft+interestOwed),owedAtClose:r2(principalLeft+interestOwed),monthly:r2(principalLeft*mr),
+    next:p.status==="paying"&&principalLeft>0?addMonths(p.start_date,k):null,pays,lastPaid:pays.length?pays[pays.length-1].paid_on:null};
+}
+async function openFile(f){ const {data,error}=await S.sb.storage.from("investor-files").createSignedUrl(f.path,600);
+  if(error||!data) toast("Couldn’t open the file.","bad"); else window.open(data.signedUrl,"_blank"); }
+const pastOf=email=>P.past.filter(p=>p.email===email);
+const filesOf=(email,pred)=>P.files.filter(f=>f.email===email&&(!pred||pred(f)));
+const guard=()=>{ if(S.preview){ toast("Preview only. Go back to their record to make changes."); return false; } return true; };
+
+/* ---------- owner: the account card on an investor's record ---------- */
+function accountCard(m){
+  const past=pastOf(m.email), cur=P.investments.filter(i=>i.email===m.email&&OPEN_STAGES.concat(["paid_out"]).includes(i.stage));
+  const pp=past.map(p=>[p,pastPos(p)]);
+  const curPaid=P.payments.filter(x=>x.email===m.email&&x.investment_id).reduce((a,x)=>a+(+x.amount||0),0);
+  const invested=pp.reduce((a,[p])=>a+(p.status==="moved"?0:+p.amount),0)+cur.reduce((a,i)=>a+(+i.funded||0),0);
+  const paid=pp.reduce((a,[,x])=>a+x.paid,0)+cur.reduce((a,i)=>a+Math.max(+i.paid_to_date||0,0),0);
+  const left=pp.reduce((a,[,x])=>a+x.left,0);
+  const monthly=pp.reduce((a,[p,x])=>a+(p.status==="paying"?x.monthly:0),0);
+  const rows=pp.map(([p,x])=>h("button",{type:"button",class:"acct-row",onclick:()=>pastSheet(m,p)},
+    h("div",{class:"acct-main"},h("b",{text:p.program}),h("span",{class:"small muted",text:[BRANDS[p.brand]?BRANDS[p.brand].name:"",usd(p.amount)+" from "+fdate(p.start_date),rateText(p),p.visible?"":"Hidden from them"].filter(Boolean).join(" · ")})),
+    h("div",{class:"acct-figs"},h("span",null,h("i",{text:"Paid"}),h("b",{text:usd(x.paid)})),h("span",null,h("i",{text:p.status==="moved"?"Moved over":"Left"}),h("b",{text:usd(p.status==="moved"?x.owedAtClose:x.left)}))),
+    chip(PAST_STATUS[p.status][0],PAST_STATUS[p.status][1])));
+  return h("div",{class:"card acct"},
+    h("div",{class:"card-head"},h("h3",{text:"Their account"}),h("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+      h("button",{class:"btn bronze sm",onclick:()=>pastSheet(m)},icon("plus"),"Add a past investment"),
+      h("button",{class:"btn ghost sm",onclick:()=>fileSheet(m)},"Upload a contract"),
+      h("button",{class:"btn ghost sm",onclick:()=>{ S.preview=true; S.previewAs=m.email; go("portfolio"); }},"See what they see"))),
+    h("div",{class:"figs figs4"},fig("Invested",usd(invested),"Earlier programs and the portal"),fig("Paid to them",usd(paid),"Interest and money back",true),
+      fig("Still owed",usd(left),"Earlier programs"),fig("Monthly interest",usd(monthly),monthly?"On programs still paying":"Nothing paying now")),
+    past.length?h("div",{class:"acct-list"},...rows):h("p",{class:"muted",style:"margin:0",text:"Money they invested before the portal goes here: the amount, the rate, what you’ve paid them and the contract. Then you can move what’s left into Quick Capital or a project."}),
+    curPaid?null:null);
+}
+
+/* ---------- owner: add or edit a past program ---------- */
+function pastSheet(m,p){
+  if(p) return pastDetail(m,p);
+  pastForm(m,null);
+}
+function pastForm(m,p){
+  p=p||{}; const f={program:h("input",{id:"pp-program",value:p.program||"",placeholder:"Monthly interest program"}),
+    brand:h("select",{id:"pp-brand"},h("option",{value:"xtrim",text:"Xtrim Cabinets"}),h("option",{value:"fatatelier",text:"FatAtelier"})),
+    amount:h("input",{id:"pp-amount",inputmode:"decimal",value:p.amount?Math.round(p.amount).toLocaleString("en-US"):"",placeholder:"25,000"}),
+    start:h("input",{id:"pp-start",type:"date",value:p.start_date||""}),
+    rate:h("input",{id:"pp-rate",inputmode:"decimal",value:p.rate!=null?String(Math.round(p.rate*10000)/100):"",placeholder:"2"}),
+    period:h("select",{id:"pp-period"},h("option",{value:"month",text:"a month"}),h("option",{value:"year",text:"a year"})),
+    status:h("select",{id:"pp-status"},...["paying","paused","finished"].concat(p.status==="moved"?["moved"]:[]).map(k=>h("option",{value:k,text:PAST_STATUS[k][0]}))),
+    stopped:h("input",{id:"pp-stopped",type:"date",value:p.stopped_on||""}),
+    note:h("textarea",{id:"pp-note",rows:"2",value:p.investor_note||"",placeholder:"For example: Interest paused from November while we move you into Quick Capital."}),
+    visible:h("input",{id:"pp-visible",type:"checkbox"})};
+  f.brand.value=p.brand||"xtrim"; f.period.value=p.rate_period||"month"; f.status.value=p.status||"paying"; f.visible.checked=p.visible!==false; f.note.value=p.investor_note||"";
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return;
+    const row={email:m.email,program:f.program.value.trim(),brand:f.brand.value,amount:num(f.amount.value),start_date:f.start.value,rate:num(f.rate.value)/100,rate_period:f.period.value,
+      status:f.status.value,stopped_on:f.stopped.value||null,investor_note:f.note.value.trim()||null,visible:f.visible.checked,updated_at:new Date().toISOString()};
+    if(!row.program){ err.textContent="Name the program, for example Monthly interest program."; return; }
+    if(!row.amount){ err.textContent="Enter the amount they invested."; return; }
+    if(!row.start_date){ err.textContent="Enter the date their money arrived."; return; }
+    if(row.status==="paused"&&!row.stopped_on){ err.textContent="Enter the date interest stopped."; return; }
+    save.disabled=true;
+    const {data,error}=p.id?await S.sb.from("inv_past").update(row).eq("id",p.id):await S.sb.from("inv_past").insert(row).select();
+    save.disabled=false; if(error){ toast(friendly(error),"bad"); return; }
+    const nid=p.id||(data&&data[0]&&data[0].id);
+    if(!p.id) await S.sb.from("inv_touches").insert({email:m.email,kind:"event",body:`Past investment added: ${row.program}, ${usd(row.amount)} from ${fdate(row.start_date)}`,by:me()});
+    toast(p.id?"Saved":"Past investment added"); await pLoad(); closeSheet(); const fresh=P.past.find(x=>x.id===nid); if(fresh) pastDetail(m,fresh); else render(); }},p.id?"Save":"Add");
+  const del=p.id?h("button",{class:"btn ghost",onclick:()=>openSheet("Delete this past investment?",h("p",{style:"margin:0",text:`This removes ${p.program} and its payment history from ${memberName(m.email)}’s record. Contracts stay under their files.`}),
+    [h("button",{class:"btn ghost",onclick:()=>pastDetail(m,p)},"Keep it"),h("button",{class:"btn danger",onclick:async()=>{ if(!guard()) return; if(await ownerWrite(S.sb.from("inv_past").delete().eq("id",p.id),"Deleted")) closeSheet(); }},"Delete")])},"Delete"):null;
+  openSheet(p.id?"Edit "+p.program:"Add a past investment for "+memberName(m.email),h("div",{class:"form"},
+    field("Program",f.program,"What you called it with them"),field("Brand",f.brand),
+    field("Amount they invested",f.amount),field("Date their money arrived",f.start,"Interest is counted monthly from this date"),
+    field("Interest rate (%)",f.rate,"For example 2 for 2%"),field("Per",f.period),
+    field("Where it stands",f.status),field("Interest stopped on",f.stopped,"Leave empty if it is still paying"),
+    field("Note they see",f.note,"Optional. Shown on their portfolio.",true),
+    h("label",{class:"full chk"},f.visible,h("span",{text:"Show this on their portfolio"})),
+    h("div",{class:"full"},err)),[del||h("button",{class:"btn ghost",onclick:()=>p.id?pastDetail(m,p):closeSheet()},"Cancel"),save].filter(Boolean));
+}
+
+/* ---------- owner: one past program, with payments, files and moving over ---------- */
+function pastDetail(m,p){
+  p=P.past.find(x=>x.id===p.id)||p; const x=pastPos(p), files=filesOf(m.email,f=>f.past_id===p.id);
+  const moved=p.moved_to?P.investments.find(i=>i.id===p.moved_to):null;
+  const body=h("div",{class:"pastd"},
+    h("div",{class:"pastd-chips"},chip(PAST_STATUS[p.status][0],PAST_STATUS[p.status][1]),chip(rateText(p),""),p.visible?chip("They can see this","good"):chip("Hidden from them","")),
+    h("div",{class:"facts4"},kv("Invested",usd(p.amount)),kv("Since",fdate(p.start_date)),kv("Interest earned",usd(x.interestDue)),kv(p.stopped_on?"Interest stopped":"Next payment",p.stopped_on?fdate(p.stopped_on):x.next?fdate(x.next)+" · "+usd(x.monthly):"—")),
+    h("div",{class:"facts4"},kv("Interest paid",usd(x.interestPaid)),kv("Money back",usd(x.principalPaid)),kv("Interest still owed",usd(x.interestOwed)),kv(p.status==="moved"?"Moved over":"Left to pay",usd(p.status==="moved"?x.owedAtClose:x.left))),
+    moved?h("p",{class:"small",style:"margin:0",text:`Moved to ${offById(moved.offering_id).name} (${STAGE[moved.stage]?STAGE[moved.stage][0]:moved.stage}, ${usd(moved.amount)}).`}):null,
+    p.investor_note?h("p",{class:"small muted",style:"margin:0",text:"They see: "+p.investor_note}):null,
+    h("div",{class:"pastd-h"},h("b",{text:"Payments"}),h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+      h("button",{class:"btn ghost sm",onclick:()=>paymentSheet(m,p)},icon("plus"),"Add a payment"),
+      h("button",{class:"btn ghost sm",onclick:()=>monthlySheet(m,p)},"Add monthly payments"))),
+    x.pays.length?h("div",{class:"tbl"},h("table",null,h("thead",null,h("tr",null,...["Date","Amount","For","Note",""].map(t=>h("th",{text:t})))),
+      h("tbody",null,...[...x.pays].reverse().map(y=>h("tr",null,h("td",{text:fdate(y.paid_on)}),h("td",{text:usd(y.amount)}),h("td",{text:y.kind==="principal"?"Money back":"Interest"}),h("td",{class:"muted",text:y.note||""}),
+        h("td",null,h("button",{class:"btn ghost sm","aria-label":"Remove payment",onclick:async()=>{ if(!guard()) return; if(await ownerWrite(S.sb.from("inv_payments").delete().eq("id",y.id),"Payment removed")) pastDetail(m,p); }},"Remove")))))))
+      :h("p",{class:"muted small",style:"margin:0",text:"No payments recorded yet. Add each one, or add a run of monthly interest payments in one go."}),
+    h("div",{class:"pastd-h"},h("b",{text:"Contract and files"}),h("button",{class:"btn ghost sm",onclick:()=>fileSheet(m,{past_id:p.id})},"Upload")),
+    files.length?h("div",{class:"todo"},...files.map(fileRow)):h("p",{class:"muted small",style:"margin:0",text:"Upload the contract they signed for this program."}));
+  openSheet(p.program+" · "+memberName(m.email),body,[
+    h("button",{class:"btn ghost",onclick:()=>{ closeSheet(); pastForm(m,p); }},"Edit"),
+    p.status!=="moved"&&p.status!=="finished"?h("button",{class:"btn bronze",onclick:()=>moveSheet(m,p)},"Move them over"):h("button",{class:"btn ghost",onclick:closeSheet},"Close")]);
+}
+function fileRow(f){
+  return h("div",{class:"todo-row filerow"},chip(FILE_KIND[f.kind]||"File",f.kind==="contract"?"ink":""),
+    h("button",{type:"button",class:"linkbtn todo-t",onclick:()=>openFile(f),text:f.title}),
+    h("span",{class:"small muted",text:[f.signed_on?"Signed "+fdate(f.signed_on):"Added "+fdate(f.created_at),f.visible?"They can see it":"Only you"].join(" · ")}),
+    h("button",{class:"btn ghost sm",onclick:async()=>{ if(!guard()) return; await ownerWrite(S.sb.from("inv_files").update({visible:!f.visible}).eq("id",f.id),f.visible?"Hidden from them":"They can see it now"); render(); }},f.visible?"Hide":"Show them"),
+    h("button",{class:"btn ghost sm",onclick:async()=>{ if(!guard()) return; await S.sb.storage.from("investor-files").remove([f.path]); await ownerWrite(S.sb.from("inv_files").delete().eq("id",f.id),"File removed"); render(); }},"Remove"));
+}
+function paymentSheet(m,p,inv){
+  const f={date:h("input",{id:"py-date",type:"date",value:today()}),amount:h("input",{id:"py-amount",inputmode:"decimal",value:p?String(pastPos(p).monthly||""):""}),
+    kind:h("select",{id:"py-kind"},h("option",{value:"interest",text:"Interest"}),h("option",{value:"principal",text:"Money back (part of what they invested)"})),note:h("input",{id:"py-note",placeholder:"Optional, for example Zelle or check number"})};
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return; const amt=num(f.amount.value); if(!amt||!f.date.value){ err.textContent="Enter the date and the amount."; return; }
+    const ok=await ownerWrite(S.sb.from("inv_payments").insert({email:m.email,past_id:p?p.id:null,investment_id:inv?inv.id:null,paid_on:f.date.value,amount:amt,kind:f.kind.value,note:f.note.value.trim()||null}),"Payment added");
+    if(ok&&inv) await ownerWrite(S.sb.from("inv_investments").update({paid_to_date:r2((+inv.paid_to_date||0)+amt)}).eq("id",inv.id));
+    if(ok){ closeSheet(); if(p) pastDetail(m,p); } }},"Add payment");
+  openSheet("Add a payment to "+memberName(m.email),h("div",{class:"form"},field("Date paid",f.date),field("Amount",f.amount),field("What it was",f.kind,null,true),field("Note",f.note,"They can see this note",true),h("div",{class:"full"},err)),
+    [h("button",{class:"btn ghost",onclick:()=>p?pastDetail(m,p):closeSheet()},"Cancel"),save]);
+}
+/* Bring a payment history over in one go: the same interest paid every month between two dates. */
+function monthlySheet(m,p){
+  const x=pastPos(p);
+  const f={from:h("input",{id:"pm-from",type:"date",value:addMonths(p.start_date,1)}),to:h("input",{id:"pm-to",type:"date",value:p.stopped_on||today()}),amount:h("input",{id:"pm-amount",inputmode:"decimal",value:String(r2(+p.amount*x.mr))})};
+  const out=h("p",{class:"small",style:"margin:0"}), err=h("div",{class:"err"});
+  const dates=()=>{ const d=[]; if(!f.from.value||!f.to.value) return d; for(let k=0;k<240;k++){ const t=addMonths(f.from.value,k); if(t>f.to.value) break; d.push(t); } return d; };
+  const upd=()=>{ const d=dates(); out.textContent=d.length?`${d.length} payments of ${usd(num(f.amount.value))} = ${usd(d.length*num(f.amount.value))}, ${fdate(d[0])} to ${fdate(d[d.length-1])}`:"Pick the first and last payment dates."; };
+  [f.from,f.to,f.amount].forEach(e=>e.addEventListener("input",upd)); upd();
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return; const d=dates(), amt=num(f.amount.value); if(!d.length||!amt){ err.textContent="Check the dates and the amount."; return; }
+    if(await ownerWrite(S.sb.from("inv_payments").insert(d.map(t=>({email:m.email,past_id:p.id,paid_on:t,amount:amt,kind:"interest",note:"Monthly interest"}))),d.length+" payments added")){ closeSheet(); pastDetail(m,p); } }},"Add them");
+  openSheet("Monthly interest paid",h("div",{class:"form"},field("First payment",f.from),field("Last payment",f.to),field("Each month",f.amount,"Interest on "+usd(p.amount)+" at "+rateText(p),true),h("div",{class:"full"},out),h("div",{class:"full"},err)),
+    [h("button",{class:"btn ghost",onclick:()=>pastDetail(m,p)},"Cancel"),save]);
+}
+/* Move what's left into a portal investment: a new investment record, plus access so they can see it. */
+function moveSheet(m,p){
+  const x=pastPos(p), offs=P.offerings.filter(o=>!["draft","coming_soon","closed"].includes(o.status));
+  const f={off:h("select",{id:"mv-off"},...offs.map(o=>h("option",{value:o.id,text:o.name+(o.kind==="quick_capital"?" (Xtrim Cabinets)":"")}))),
+    amount:h("input",{id:"mv-amount",inputmode:"decimal",value:Math.round(x.left).toLocaleString("en-US")}),
+    stage:h("select",{id:"mv-stage"},h("option",{value:"docs_out",text:"New papers to sign first"}),h("option",{value:"active",text:"Already signed, starts now"})),
+    date:h("input",{id:"mv-date",type:"date",value:today()})};
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return; const o=offById(f.off.value), amt=num(f.amount.value), st=f.stage.value;
+    if(!o||!amt){ err.textContent="Pick where it goes and the amount."; return; }
+    const row={email:m.email,offering_id:o.id,stage:st,amount:amt,details:{from_past:p.id,from_program:p.program},suitability:{},paid_to_date:0};
+    if(st==="active") Object.assign(row,{funded:amt,funded_at:f.date.value,terms:{kind:o.kind,rate:o.rate,term_months:o.term_months,pays:paysText(o),calc:qcSales(o)?calcCfg(o):undefined,frozen_at:today()}});
+    save.disabled=true;
+    const {data,error}=await S.sb.from("inv_investments").insert(row).select();
+    if(error){ save.disabled=false; toast(friendly(error),"bad"); return; }
+    const nid=data&&data[0]&&data[0].id;
+    await S.sb.from("inv_past").update({status:"moved",moved_to:nid||null,stopped_on:p.stopped_on||f.date.value,updated_at:new Date().toISOString()}).eq("id",p.id);
+    for(const sc of ["brand:"+brandOf(o),o.id]) if(!(P.access||[]).some(a=>a.email===m.email&&a.scope===sc)) await S.sb.from("inv_access").insert({email:m.email,scope:sc});
+    await S.sb.from("inv_touches").insert({email:m.email,kind:"event",body:`Moved ${usd(amt)} from ${p.program} into ${o.name}`,by:me()});
+    await pLoad(); await loadMembers(); closeSheet(); toast("Moved over. They’ll see it on their portfolio.");
+    const ni=P.investments.find(i=>i.id===nid); if(ni&&st==="docs_out") investmentSheet(ni); }},"Move over");
+  openSheet("Move "+memberName(m.email)+" over",h("div",{class:"form"},
+    h("p",{class:"full",style:"margin:0",text:`Left on ${p.program}: ${usd(x.principalLeft)} of their money${x.interestOwed?` plus ${usd(x.interestOwed)} interest still owed`:""}. Choose how much carries into the new investment; the rest stays on record here.`}),
+    field("Move it into",f.off),field("Amount",f.amount),field("Papers",f.stage),field("Start date",f.date,"Used when it starts now"),
+    h("p",{class:"fine full",text:"The earlier program is marked Moved and stops counting interest on the start date. Their new investment follows the offer’s current terms, frozen when it starts."}),
+    h("div",{class:"full"},err)),[h("button",{class:"btn ghost",onclick:()=>pastDetail(m,p)},"Cancel"),save]);
+}
+/* Upload a contract or other file into the investor's own private folder. */
+function fileSheet(m,link){
+  link=link||{}; const past=pastOf(m.email), inv=P.investments.filter(i=>i.email===m.email);
+  const f={file:h("input",{id:"fs-file",type:"file",accept:".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx"}),title:h("input",{id:"fs-title",placeholder:"Signed loan agreement"}),
+    kind:h("select",{id:"fs-kind"},...Object.entries(FILE_KIND).map(([k,v])=>h("option",{value:k,text:v}))),
+    about:h("select",{id:"fs-about"},h("option",{value:"",text:"Their account in general"}),...past.map(p=>h("option",{value:"p:"+p.id,text:p.program+" (earlier)"})),...inv.map(i=>h("option",{value:"i:"+i.id,text:offById(i.offering_id).name}))),
+    signed:h("input",{id:"fs-signed",type:"date"}),visible:h("input",{id:"fs-visible",type:"checkbox"})};
+  f.visible.checked=true; f.about.value=link.past_id?"p:"+link.past_id:link.investment_id?"i:"+link.investment_id:"";
+  f.file.addEventListener("change",()=>{ if(!f.title.value&&f.file.files[0]) f.title.value=f.file.files[0].name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "); });
+  const err=h("div",{class:"err"});
+  const save=h("button",{class:"btn bronze",onclick:async()=>{ if(!guard()) return; const file=f.file.files[0];
+    if(!file){ err.textContent="Choose the file."; return; } if(file.size>25*1024*1024){ err.textContent="That file is over 25 MB."; return; }
+    save.disabled=true; save.textContent="Uploading…";
+    const path=m.email+"/contracts/"+Date.now()+"-"+file.name.replace(/[^A-Za-z0-9._-]+/g,"-");
+    const {error}=await S.sb.storage.from("investor-files").upload(path,file,{contentType:file.type||"application/octet-stream"});
+    if(error){ save.disabled=false; save.textContent="Upload"; err.textContent="The upload didn’t go through. Try again."; return; }
+    const a=f.about.value;
+    const ok=await ownerWrite(S.sb.from("inv_files").insert({email:m.email,title:f.title.value.trim()||file.name,kind:f.kind.value,path,signed_on:f.signed.value||null,visible:f.visible.checked,
+      past_id:a.startsWith("p:")?a.slice(2):null,investment_id:a.startsWith("i:")?a.slice(2):null}),"Uploaded");
+    save.disabled=false; save.textContent="Upload";
+    if(ok){ closeSheet(); const p=a.startsWith("p:")&&P.past.find(x=>x.id===a.slice(2)); if(p) pastDetail(m,p); else render(); } }},"Upload");
+  openSheet("Upload for "+memberName(m.email),h("div",{class:"form"},field("File",f.file,"PDF or photo, up to 25 MB",true),field("Title",f.title),field("Type",f.kind),
+    field("It belongs to",f.about),field("Signed on",f.signed,"Optional"),h("label",{class:"full chk"},f.visible,h("span",{text:"They can see and download it"})),
+    h("p",{class:"fine full",text:"Files are stored privately in this investor’s own folder. Only you, your staff and this investor can open them."}),h("div",{class:"full"},err)),
+    [h("button",{class:"btn ghost",onclick:closeSheet},"Cancel"),save]);
+}
+
+/* ---------- investor: earlier investments on their portfolio ---------- */
+function pastCard(){
+  const mine=P.past.filter(p=>p.email===viewEmail()&&p.visible!==false); if(!mine.length) return null;
+  const files=P.files.filter(f=>f.email===viewEmail()&&f.visible!==false);
+  return h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Your earlier investments"}),h("span",{class:"label",text:"Before the portal"})),
+    h("div",{class:"pastlist"},...mine.map(p=>{ const x=pastPos(p), fs=files.filter(f=>f.past_id===p.id);
+      const st=p.status==="moved"&&p.moved_to?"Moved to "+offById((P.investments.find(i=>i.id===p.moved_to)||{}).offering_id).name:PAST_STATUS[p.status][0];
+      return h("details",{class:"pastitem"},h("summary",null,
+          h("div",{class:"acct-main"},h("b",{text:p.program}),h("span",{class:"small muted",text:usd(p.amount)+" from "+fdate(p.start_date)+" · "+rateText(p)})),
+          h("div",{class:"acct-figs"},h("span",null,h("i",{text:"Paid to you"}),h("b",{text:usd(x.paid)})),h("span",null,h("i",{text:p.status==="moved"?"Carried over":"Still owed to you"}),h("b",{text:usd(p.status==="moved"?x.owedAtClose:x.left)}))),
+          chip(st,PAST_STATUS[p.status][1])),
+        h("div",{class:"pastd"},
+          h("div",{class:"facts4"},kv("Interest earned",usd(x.interestDue)),kv("Interest paid",usd(x.interestPaid)),kv("Money back",usd(x.principalPaid)),kv(p.stopped_on?"Interest stopped":"Next payment",p.stopped_on?fdate(p.stopped_on):x.next?fdate(x.next):"—")),
+          p.investor_note?h("p",{class:"small",style:"margin:0",text:p.investor_note}):null,
+          x.pays.length?h("div",{class:"tbl"},h("table",null,h("thead",null,h("tr",null,...["Date","Amount","For"].map(t=>h("th",{text:t})))),
+            h("tbody",null,...[...x.pays].reverse().map(y=>h("tr",null,h("td",{text:fdate(y.paid_on)}),h("td",{text:usd(y.amount)}),h("td",{text:y.kind==="principal"?"Money back":"Interest"})))))):h("p",{class:"small muted",style:"margin:0",text:"No payments recorded yet."}),
+          fs.length?h("div",{class:"todo"},...fs.map(f=>h("button",{class:"todo-row",onclick:()=>openFile(f)},chip(FILE_KIND[f.kind]||"File",""),h("span",{class:"todo-t",text:f.title}),icon("ext")))):null)); })),
+    h("p",{class:"fine",text:"Figures are from our records. If anything looks different from yours, send us a message and we’ll check it together."}));
+}
+function myFilesCard(){
+  const fs=P.files.filter(f=>f.email===viewEmail()&&f.visible!==false&&!f.past_id); if(!fs.length) return null;
+  return h("div",{class:"card"},h("h3",{text:"Your contracts and files"}),h("div",{class:"todo"},...fs.map(f=>h("button",{class:"todo-row",onclick:()=>openFile(f)},chip(FILE_KIND[f.kind]||"File",""),h("span",{class:"todo-t",text:f.title+(f.investment_id?" · "+offById((P.investments.find(i=>i.id===f.investment_id)||{}).offering_id).name:"")}),icon("ext")))));
 }
 
 /* ================= OWNER: OFFERINGS ================= */
@@ -1165,7 +1408,7 @@ render=function(){ const inv=["portfolio","opps","projects","opp","inv"], own=["
   if(isInvestorView()&&own.includes(tab)) tab="portfolio"; if(!isInvestorView()&&inv.includes(tab)&&tab!=="opp") tab="home";
   _render();
   const main=document.getElementById("main");
-  if(S.isOwner&&S.preview&&main) main.prepend(h("div",{class:"previewbar"},h("span",null,h("b",{text:"Investor view. "}),"This is what your investors see. Nothing you do here is saved."),h("button",{class:"btn sm",onclick:leaveInvestorView},"Back to owner view")));
+  if(S.isOwner&&S.preview&&main) main.prepend(h("div",{class:"previewbar"},h("span",null,h("b",{text:S.previewAs?"Seeing what "+memberName(S.previewAs)+" sees. ":"Investor view. "}),S.previewAs?"Their portfolio, as they see it. Nothing you do here is saved.":"This is what your investors see. Nothing you do here is saved."),h("button",{class:"btn sm",onclick:leaveInvestorView},S.previewAs?"Back to their record":"Back to owner view")));
   if(main&&tab!==lastTab){ lastTab=tab; main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); clearTimeout(enterT); enterT=setTimeout(()=>main.classList.remove("enter"),1400); }
   const c=unreadCount(); document.querySelectorAll('a[href="#messages"]').forEach(a=>{ let b=a.querySelector(".ct"); if(c){ if(!b){ b=h("span",{class:"ct"}); a.append(b);} b.textContent=c; } else if(b) b.remove(); }); };
 boot();
