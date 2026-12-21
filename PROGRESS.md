@@ -183,3 +183,14 @@ Not done yet
 - **Side menu on shorter screens**: the account box (name, view switch, Change password, Sign out) is now pinned at the bottom of the left menu, and only the links scroll. Sign out is always visible and clickable, tested at 1440×900, 1366×768, 1280×650, 1280×560, 1024×600 and 1366×500. On short screens the menu is tighter. The "Questions? Call FatAtelier" box no longer shows on the owner/staff side.
 - **Demo investor** in the live DB: "Demo Investor (sample)", demo.investor@example.com, tagged `demo`. Delete it by removing that member; its programs, payments, files and access go with it. Its investments need deleting too: `delete from inv_investments where email='demo.investor@example.com'`.
 - **Fix: several Quick Capital rounds at once.** An old database rule allowed only one open investment per person per offer, so a second round failed. Projects still allow one open investment per person; Quick Capital now allows many rounds, with one pending interest at a time. The demo investor has two rounds: $20,000 from Oct 15 and $10,000 from Dec 1.
+
+## Dec 21, 2026 — After going live: simpler Blend room, honest logo, one-screen pages
+- **Blend room for investors**: the photo, one line, "Where we are" in six steps, and the latest update. No LLC set-up talk, deal tables or cost breakdown; the owner/staff side keeps all of it.
+  - The six steps: Land agreement signed (done, Oct 19, 2026) · First amendment process · LLC agreement · Investors sign their contracts · Building permits issued · Construction phase 1 (starts mid-February 2027).
+  - They are stored in the live `records` gates g1–g6; staff click a step's circle to move it on.
+- **FatAtelier logo**: the made-up wave mark is gone everywhere; the name is set as a clean wordmark. Upload the real logo to Cloudinary as `brand/fatatelier-logo` (PNG or SVG, transparent) and it replaces the wordmark everywhere automatically. On the dark green menu it is shown in white.
+- **Signed-out pages sell two ways in, not one product**: "Quick Capital" and "Property projects" (more on the way). The Blend is no longer named on the public pages.
+- **Why us and How it works fit on one screen** with no scrolling, checked at 1440×900, 1366×768, 1280×650, 390×844 and 375×667:
+  - the photographs change by themselves;
+  - all four steps are in view;
+  - "Ready when you are" with Sign in sits on the same screen.

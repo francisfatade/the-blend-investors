@@ -130,7 +130,7 @@ async function investorSweep(page, label) {
   await page.fill("#in-name", "Kemi Bello"); await page.fill("#in-email", "kemi@example.com");
   await page.getByRole("button", { name: "Send to FatAtelier" }).click(); await page.waitForTimeout(300);
   check("Introduction saved", await page.evaluate(() => __mockdb.inv_introductions.some((n) => n.name === "Kemi Bello")));
-  await nav(page, "overview"); check("The Blend room still renders", /The building, by phase/.test(await text(page)));
+  await nav(page, "overview"); check("The Blend room still renders", /Where we are/.test(await text(page)) && /Construction phase 1/.test(await text(page)));
   await investorSweep(page, "desktop");
   await ctx.close();
 
@@ -319,21 +319,18 @@ async function investorSweep(page, label) {
     await tab("invest"); await shot(page, `21-${label}-invest`);
     check(`[${label}] Invest screen swaps in place`, await scr("invest").isVisible() && !(await scr("home").isVisible()));
     let t = await scr("invest").innerText();
-    check(`[${label}] Both ways, no terms`, /Quick Capital/i.test(t) && /The Blend, Newark/i.test(t) && /Paid every month/i.test(t) && /12 months/.test(t) && !/\d+(\.\d+)?%|\$\s?\d|minimum/i.test(t));
+    check(`[${label}] Both ways, no terms`, /Quick Capital/i.test(t) && /Property projects/i.test(t) && /more are on the way/i.test(t) && !/The Blend/.test(t) && !/\d+(\.\d+)?%|\$\s?\d|minimum/i.test(t));
     await tab("why"); await page.waitForTimeout(600); await shot(page, `22-${label}-why`);
-    const op = async (i) => parseFloat(await page.locator("#gate .lx-frame").nth(i).evaluate((e) => getComputedStyle(e).opacity));
-    await scrollIn("why", 0.55); await shot(page, `23-${label}-why-shop`);
-    check(`[${label}] Scrolling scrubs Why us to the shop`, /newark shop/i.test(await page.locator("#gate .lx-cap.on").innerText()) && (await op(4)) + (await op(5)) + (await op(6)) > 0.5);
-    await scrollIn("why", 0.95); await shot(page, `24-${label}-why-blend`);
-    check(`[${label}] Reel reaches FatAtelier`, /FatAtelier/i.test(await page.locator("#gate .lx-cap.on").innerText()));
-    await scrollIn("why", 1); await page.waitForTimeout(1200); await shot(page, `25-${label}-why-facts`);
+    const fitsOne = (k) => scr(k).evaluate((el) => { const last = el.querySelector(".lx-next .lx-btn, .lx-ready-in .lx-row"); return el.scrollHeight <= el.clientHeight + 1 && last.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1; });
+    check(`[${label}] Why us fits on one screen: the facts and the button without scrolling`, await fitsOne("why"));
     t = await scr("why").innerText();
-    check(`[${label}] Why us facts`, /115 Hanford St/.test(t) && /RIMOWA/.test(t) && /AIA/.test(t));
-    await scrollIn("why", 0.1);
-    check(`[${label}] Scrolling back reverses the reel`, /Xtrim/i.test(await page.locator("#gate .lx-cap.on").innerText()));
+    check(`[${label}] Why us facts`, /Facts you can check/.test(t) && /115 Hanford St/.test(t) && /RIMOWA/.test(t) && /AIA/.test(t));
+    await page.waitForTimeout(3500);
+    check(`[${label}] Why us photographs move on by themselves`, await page.locator("#gate .lx-wframe.on").evaluate((e) => [...e.parentNode.children].indexOf(e)) > 0);
     await tab("how"); await shot(page, `26-${label}-how-1`);
-    await scrollIn("how", 0.9);
-    check(`[${label}] How it works advances with the scroll`, /You get paid/.test(await page.locator("#gate .lx-steps li.on").innerText()));
+    check(`[${label}] How it works fits on one screen, Ready when you are included`, await fitsOne("how") && /Ready when you are/.test(await scr("how").innerText()));
+    await page.locator("#gate .lx-steps li").nth(3).click(); await page.waitForTimeout(300);
+    check(`[${label}] Tapping a step shows it`, /You get paid/.test(await page.locator("#gate .lx-steps li.on").innerText()));
     await shot(page, `27-${label}-how-4`);
     t = await page.locator("#gate").innerText() + await page.locator("#gate").innerHTML();
     check(`[${label}] Never says "friends and family"`, !/friends\s*(and|&)\s*family|family\s*(and|&)\s*friends/i.test(t));
@@ -423,6 +420,26 @@ async function investorSweep(page, label) {
   await page.locator(".acct-row").first().click(); await page.waitForTimeout(200);
   check("Phone: program sheet fits", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: path.join(OUT, "26-phone-program-sheet.png") });
+  await ctx.close();
+
+  // ---------- The Blend room: clean and simple for investors ----------
+  ({ ctx, page } = await open(browser, "joseph"));
+  await nav(page, "overview"); await page.waitForTimeout(300); t = await text(page);
+  check("Blend room for investors: the six steps, in order", /Where we are/.test(t) && ["Land agreement signed", "First amendment process", "LLC agreement", "Investors sign their contracts", "Building permits issued", "Construction phase 1"].every((x, i, a) => t.indexOf(x) > -1 && (i === 0 || t.indexOf(a[i - 1]) < t.indexOf(x))));
+  check("Blend room for investors: no LLC set-up talk, no deal tables or cost breakdown", !/project LLC|LLC bank account|operating agreement|Before the first draw|Where the money goes|Balance to finish/.test(t));
+  check("Fake FatAtelier wave mark is gone", await page.locator("svg path[d^='M1 6c7-5']").count() === 0 && await page.locator(".wave").count() === 0);
+  await shot(page, "27-investor-blend-room");
+  await ctx.close();
+  ({ ctx, page } = await open(browser, "joseph", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  await nav(page, "overview"); await page.waitForTimeout(300);
+  check("Phone: Blend room fits without sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await shot(page, "28-phone-blend-room");
+  await ctx.close();
+  ({ ctx, page } = await open(browser, "owner"));
+  await nav(page, "overview"); await page.waitForTimeout(300);
+  check("Owner Blend room keeps the full detail plus the six steps", /Where we are/.test(await text(page)) && /Where the money goes/.test(await text(page)));
+  await page.locator(".ms-dot").nth(1).click(); await page.waitForTimeout(300);
+  check("Owner moves a step on by clicking it", await page.evaluate(() => __mockdb.records.find((r) => r.collection === "gates" && r.id === "g2").data.status === "done"));
   await ctx.close();
 
   check("Web app manifest is linked", /rel="manifest"/.test(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) && JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8")).display === "standalone");

@@ -343,6 +343,34 @@ select.pick{background:var(--surface);border:1px solid var(--line);border-radius
 .intro .ph{position:relative;min-height:320px;background:#33302B}
 .intro .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
 .intro .ph button{position:absolute;inset:0;border:0;background:transparent;cursor:zoom-in}
+/* FatAtelier name: the real logo from Cloudinary (brand/fatatelier-logo) when it exists, otherwise a clean wordmark */
+.fa-word{display:flex;align-items:center;margin:0}
+.fa-word img{display:none;height:1em;width:auto;max-width:220px}
+.fa-word.has-img img{display:block}.fa-word.has-img b{display:none}
+.fa-word b{font:inherit}
+.fa-word.on-dark img{filter:brightness(0) invert(1)}
+/* Where we are: six steps */
+.ms{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;counter-reset:ms}
+.ms li{position:relative;display:flex;flex-direction:column;gap:12px;padding:4px 14px 4px 0}
+.ms li::before{content:"";position:absolute;left:34px;right:0;top:17px;height:2px;background:var(--line)}
+.ms li:last-child::before{display:none}
+.ms li.ms-done::before{background:var(--good)}
+.ms-dot{position:relative;z-index:1;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;border:2px solid var(--line);background:var(--card,#fff);color:var(--muted);padding:0;font-family:inherit}
+button.ms-dot{cursor:pointer}button.ms-dot:hover{border-color:var(--bronze)}
+.ms-dot svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ms-done .ms-dot{background:var(--good);border-color:var(--good);color:#fff}
+.ms-progress .ms-dot,.ms-now .ms-dot{border-color:var(--bronze);color:var(--bronze)}
+.ms-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ms-t b{font-weight:500;font-size:15px;line-height:1.3}
+.ms-t span{font-size:12.5px;color:var(--muted)}
+.ms-progress .ms-t span,.ms-now .ms-t span{color:var(--bronze)}
+.ms-todo:not(.ms-now) .ms-t b{color:var(--muted)}
+@media (max-width:1000px){
+  .ms{grid-template-columns:minmax(0,1fr);gap:0}
+  .ms li{flex-direction:row;align-items:flex-start;gap:14px;padding:0 0 22px}
+  .ms li::before{left:16px;right:auto;top:34px;bottom:0;width:2px;height:auto}
+  .ms-t{padding-top:6px}
+}
 .wave{width:120px;height:14px}
 .wave path{fill:none;stroke:var(--oak);stroke-width:1.6}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
@@ -539,12 +567,11 @@ details.more summary{cursor:pointer;font-size:14px;font-weight:500;padding:4px 0
 <body>
 <div class="gate" id="gate" hidden></div>
 <div id="shell" hidden>
-<div class="mobile-head" id="mhead"><div><h1>FatAtelier</h1><span>Investor portal</span></div><span id="mrole"></span></div>
+<div class="mobile-head" id="mhead"><div><h1 class="fa-word on-dark"><img src="https://res.cloudinary.com/veez5nrw/image/upload/f_auto,q_auto,h_120/brand/fatatelier-logo" alt="FatAtelier" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><b>FatAtelier</b></h1><span>Investor portal</span></div><span id="mrole"></span></div>
 <div class="app">
   <aside class="rail" aria-label="Project">
     <div class="mark">
-      <svg viewBox="0 0 46 22" aria-hidden="true"><path d="M1 6c7-5 15 5 22 0s15-5 22 0"/><path d="M1 16c7-5 15 5 22 0s15-5 22 0"/></svg>
-      <h1>FatAtelier</h1>
+      <h1 class="fa-word on-dark"><img src="https://res.cloudinary.com/veez5nrw/image/upload/f_auto,q_auto,h_120/brand/fatatelier-logo" alt="FatAtelier" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><b>FatAtelier</b></h1>
       <span>Investor portal</span>
     </div>
     <nav class="nav" id="nav" aria-label="Sections"></nav>
@@ -1169,32 +1196,42 @@ function vOverview(){
   const gates=[...S.gates].sort((a,b)=>(a.order||0)-(b.order||0));
   const doneN=gates.filter(g=>g.status==="done").length;
   const last=[...S.updates].sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
-  const row=h("div",{class:"cols c3"},
+  const row=h("div",{class:"cols c2"},
     h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Needs attention"})),
       !S.db?noDb(): openReqs.length? h("div",{class:"reqs"},...openReqs.map(reqCard)) :
       h("div",{class:"note-line good",text:"Nothing is waiting for approval."})),
-    h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Before the first draw"}),gates.length?h("span",{class:"label",text:doneN+" of "+gates.length+" cleared"}):null),
-      !S.db?noDb(): gates.length? h("ol",{class:"steps"},...gates.map(g=>h("li",{class:g.status||"todo"},
-        dev()? h("button",{class:"dot","aria-label":"Change status of "+g.label,title:"Click to change status",onclick:()=>cycleGate(g)},g.status==="done"?icon("check"):null) : h("span",{class:"dot"},g.status==="done"?icon("check"):null),
-        h("div",null,h("div",{class:"t",text:g.label}),g.note?h("div",{class:"d",text:g.note}):null)))) :
-      empty("No approvals listed yet","The approvals that must clear before money moves will appear here.")),
     h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Latest update"}),S.updates.length>1?h("a",{href:"#updates",class:"small",style:"color:var(--bronze)",onclick:e=>{e.preventDefault();go("updates");}},"All updates"):null),
       !S.db?noDb(): last? h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("span",{class:"label",text:fdate(last.date)}),h("div",{style:"font-family:var(--f-display);font-size:20px;line-height:1.25",text:last.title}),last.body?h("p",{class:"muted",style:"margin:0;white-space:pre-wrap;font-size:14px",text:last.body}):null) :
       empty("No updates yet","Site and shop progress will show here.")));
   const intro=h("section",{class:"intro"},
     h("div",{class:"txt"},
       h("div",{style:"display:flex;flex-direction:column;gap:12px"},
-        (()=>{const w=document.createElementNS(SVGNS,"svg");w.setAttribute("viewBox","0 0 120 14");w.setAttribute("class","wave");w.setAttribute("aria-hidden","true");w.innerHTML='<path d="M1 8c15-9 30 9 45 0s30-9 45 0 20 6 28 0"/>';return w;})(),
         h("h3",{text:"Three new homes on Bergen Street"}),
-        h("p",{text:"Designed, prefabricated and built by FatAtelier, a Newark company. One firm is architect, fabricator and general contractor."})),
-      h("div",{class:"facts"},
+        h("p",{text:"Designed, made and built by FatAtelier in Newark."})),
+      !dev()?null:h("div",{class:"facts"},
         h("div",null,h("b",{text:"3 homes"}),h("span",{text:"One 2BR garden, two 3BR full floors"})),
         h("div",null,h("b",{text:"As of right"}),h("span",{text:"MUNR district, every standard met"})),
         h("div",null,h("b",{text:"3,949 SF lot"}),h("span",{text:"Block 2688, Lot 48"})),
         h("div",null,h("b",{text:"1 mile"}),h("span",{text:"From the Lionsgate Newark studio campus"}))),
       h("button",{class:"btn light",onclick:()=>go("design")},icon("design"),"See the design and drawings")),
     h("div",{class:"ph"},h("img",{src:M("img/front.jpg"),alt:"Rendering of The Blend from Bergen Street"}),h("button",{"aria-label":"Enlarge the rendering",onclick:()=>lightbox(RENDERS,0)})));
-  return [intro,figs,dealCard(),viabilityCard(),hero,costStory(),row,contactCard()];
+  const latest=h("div",{class:"card"},h("div",{class:"card-head"},h("h3",{text:"Latest update"}),S.updates.length>1?h("a",{href:"#updates",class:"small",style:"color:var(--bronze)",onclick:e=>{e.preventDefault();go("updates");}},"All updates"):null),
+    !S.db?noDb(): last? h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("span",{class:"label",text:fdate(last.date)}),h("div",{style:"font-family:var(--f-display);font-size:20px;line-height:1.25",text:last.title}),last.body?h("p",{class:"muted",style:"margin:0;white-space:pre-wrap;font-size:14px",text:last.body}):null) : empty("No updates yet","Site and shop progress will show here."));
+  /* investors: clean and simple. The photo, where we are in six steps, the latest news. */
+  if(!dev()) return [intro,milestones(),latest];
+  return [intro,milestones(),figs,dealCard(),viabilityCard(),hero,costStory(),row,contactCard()];
+}
+/* Where we are: the six steps from land to construction. The developer clicks a step to move it on. */
+function milestones(){
+  const gates=[...S.gates].sort((a,b)=>(a.order||0)-(b.order||0)); if(!S.db) return null;
+  const doneN=gates.filter(g=>g.status==="done").length, cur=gates.find(g=>g.status!=="done");
+  const word=g=>g.status==="done"?"Done":g.status==="progress"?"In progress":g===cur?"Next":"";
+  return h("div",{class:"card ms-card"},
+    h("div",{class:"card-head"},h("h3",{text:"Where we are"}),gates.length?h("span",{class:"label",text:doneN+" of "+gates.length+" done"}):null),
+    gates.length?h("ol",{class:"ms"},...gates.map((g,i)=>{ const st=g.status||"todo";
+      const dot=dev()?h("button",{class:"ms-dot","aria-label":"Change status of "+g.label,title:"Click to change status",onclick:()=>cycleGate(g)},st==="done"?icon("check"):String(i+1)):h("span",{class:"ms-dot"},st==="done"?icon("check"):String(i+1));
+      return h("li",{class:"ms-"+st+(g===cur?" ms-now":"")},dot,h("div",{class:"ms-t"},h("b",{text:g.label}),h("span",{text:[word(g),g.note].filter(Boolean).join(" · ")}))); }))
+    :empty("Steps not set yet","The steps from land to construction will appear here."));
 }
 function fig(k,v,s,accent){ return h("div",{class:"fig"+(accent?" accent":"")},h("span",{class:"label",text:k}),h("span",{class:"v",text:v}),h("span",{class:"s",text:s})); }
 function kv(k,v){ return h("div",null,h("span",{class:"label",text:k}),h("b",{text:v})); }
@@ -1654,8 +1691,7 @@ function gateHelp(){ return h("div",{class:"gatehelp"},"Need access or help sign
 function showGate(mode,email){
   const g=$("#gate"); $("#shell").hidden=true; g.hidden=false;
   const art=h("div",{class:"art"},h("img",{src:"login.jpg",alt:"Rendering of The Blend on Bergen Street"}),h("div",null,
-    (()=>{const w=document.createElementNS(SVGNS,"svg");w.setAttribute("viewBox","0 0 120 14");w.setAttribute("class","wave");w.setAttribute("aria-hidden","true");w.innerHTML='<path d="M1 8c15-9 30 9 45 0s30-9 45 0 20 6 28 0"/>';return w;})(),
-    h("h1",{text:"FatAtelier"}),h("span",{text:"Private investor portal. Quick Capital and The Blend, 686–688 Bergen Street, Newark."})));
+    h("h1",{text:"FatAtelier"}),h("span",{text:"Private investor portal. Quick Capital and property projects, Newark."})));
   let box;
   if(mode==="notmember"){
     box=h("div",{class:"box"},h("h2",{text:"You’re signed in, but not on the list yet"}),
